@@ -16,6 +16,9 @@ import (
 	authdelivery "github.com/bagusyanuar/flex-be/internal/modules/auth/delivery"
 	authinfra "github.com/bagusyanuar/flex-be/internal/modules/auth/infrastructure"
 	authusecase "github.com/bagusyanuar/flex-be/internal/modules/auth/usecase"
+	materialdelivery "github.com/bagusyanuar/flex-be/internal/modules/material/delivery"
+	materialinfra "github.com/bagusyanuar/flex-be/internal/modules/material/infrastructure"
+	materialusecase "github.com/bagusyanuar/flex-be/internal/modules/material/usecase"
 	rbacdelivery "github.com/bagusyanuar/flex-be/internal/modules/rbac/delivery"
 	rbacinfra "github.com/bagusyanuar/flex-be/internal/modules/rbac/infrastructure"
 	rbacusecase "github.com/bagusyanuar/flex-be/internal/modules/rbac/usecase"
@@ -104,6 +107,8 @@ func SetupApp(cfg *config.Config, db *gorm.DB, log *zap.Logger) *fiber.App {
 	permRepo := rbacinfra.NewPermissionRepository(db)
 	userRoleRepo := rbacinfra.NewUserRoleRepository(db)
 	uomRepo := uominfra.NewUoMRepository(db)
+	categoryRepo := materialinfra.NewCategoryRepository(db)
+	brandRepo := materialinfra.NewBrandRepository(db)
 
 	// Shared services
 	rateLimiter := limiter.NewMemoryRateLimiter()
@@ -113,6 +118,8 @@ func SetupApp(cfg *config.Config, db *gorm.DB, log *zap.Logger) *fiber.App {
 	rbacUC := rbacusecase.NewRBACUsecase(roleRepo, permRepo, userRoleRepo, userRepo, permCache, log)
 	userUC := userusecase.NewUserUsecase(userRepo, refreshRepo, log)
 	uomUC := uomusecase.NewUoMUsecase(uomRepo, log)
+	categoryUC := materialusecase.NewCategoryUsecase(categoryRepo, log)
+	brandUC := materialusecase.NewBrandUsecase(brandRepo, log)
 	authUC := authusecase.NewAuthUsecase(userRepo, refreshRepo, jwtManager, rateLimiter, authusecase.AuthConfig{
 		AccessExpiration:  cfg.JWTExpiration,
 		RefreshExpiration: cfg.JWTRefreshExpiration,
@@ -127,6 +134,8 @@ func SetupApp(cfg *config.Config, db *gorm.DB, log *zap.Logger) *fiber.App {
 	userdelivery.NewUserHandler(api, userUC, jwtManager, rbacUC)
 	rbacdelivery.NewRBACHandler(api, rbacUC, jwtManager)
 	uomdelivery.NewUoMHandler(api, uomUC, jwtManager, rbacUC)
+	materialdelivery.NewCategoryHandler(api, categoryUC, jwtManager, rbacUC)
+	materialdelivery.NewBrandHandler(api, brandUC, jwtManager, rbacUC)
 
 	return app
 }
