@@ -10,6 +10,8 @@ tmp/
 *.out
 *.log
 storage/logs/
+storage/keys/
+*.pem
 
 # Environment files
 .env

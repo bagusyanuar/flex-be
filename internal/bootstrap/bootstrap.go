@@ -13,7 +13,14 @@ import (
 
 	"github.com/bagusyanuar/flex-be/internal/config"
 	"github.com/bagusyanuar/flex-be/internal/middleware"
+	authdelivery "github.com/bagusyanuar/flex-be/internal/modules/auth/delivery"
+	authinfra "github.com/bagusyanuar/flex-be/internal/modules/auth/infrastructure"
+	authusecase "github.com/bagusyanuar/flex-be/internal/modules/auth/usecase"
+	userdelivery "github.com/bagusyanuar/flex-be/internal/modules/user/delivery"
+	userinfra "github.com/bagusyanuar/flex-be/internal/modules/user/infrastructure"
+	userusecase "github.com/bagusyanuar/flex-be/internal/modules/user/usecase"
 	"github.com/bagusyanuar/flex-be/pkg/jwt"
+	"github.com/bagusyanuar/flex-be/pkg/limiter"
 	"github.com/bagusyanuar/flex-be/pkg/response"
 )
 
@@ -81,8 +88,29 @@ func SetupApp(cfg *config.Config, db *gorm.DB, log *zap.Logger) *fiber.App {
 		return c.Status(fiber.StatusOK).JSON(jwtManager.JWKS())
 	})
 
-	// Base API v1 route group (modules will be wired here)
-	_ = app.Group("/api/v1")
+	// Base API v1 route group
+	api := app.Group("/api/v1")
+
+	// Repositories
+	userRepo := userinfra.NewUserRepository(db)
+	refreshRepo := authinfra.NewRefreshTokenRepository(db)
+
+	// Shared services
+	rateLimiter := limiter.NewMemoryRateLimiter()
+
+	// Usecases
+	userUC := userusecase.NewUserUsecase(userRepo, refreshRepo, log)
+	authUC := authusecase.NewAuthUsecase(userRepo, refreshRepo, jwtManager, rateLimiter, authusecase.AuthConfig{
+		AccessExpiration:  cfg.JWTExpiration,
+		RefreshExpiration: cfg.JWTRefreshExpiration,
+		MaxLoginAttempts:  cfg.AuthMaxLoginAttempts,
+		LockoutDuration:   cfg.AuthLockoutDuration,
+	}, log)
+
+	// HTTP Handlers
+	isProd := cfg.AppEnv == "production"
+	authdelivery.NewAuthHandler(api, authUC, jwtManager, cfg.RefreshTokenCookieName, isProd)
+	userdelivery.NewUserHandler(api, userUC, jwtManager)
 
 	return app
 }
