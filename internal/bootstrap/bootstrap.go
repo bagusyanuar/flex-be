@@ -18,6 +18,9 @@ import (
 	authdelivery "github.com/bagusyanuar/flex-be/internal/modules/auth/delivery"
 	authinfra "github.com/bagusyanuar/flex-be/internal/modules/auth/infrastructure"
 	authusecase "github.com/bagusyanuar/flex-be/internal/modules/auth/usecase"
+	customerdelivery "github.com/bagusyanuar/flex-be/internal/modules/customer/delivery"
+	customerinfra "github.com/bagusyanuar/flex-be/internal/modules/customer/infrastructure"
+	customerusecase "github.com/bagusyanuar/flex-be/internal/modules/customer/usecase"
 	materialdelivery "github.com/bagusyanuar/flex-be/internal/modules/material/delivery"
 	materialinfra "github.com/bagusyanuar/flex-be/internal/modules/material/infrastructure"
 	materialusecase "github.com/bagusyanuar/flex-be/internal/modules/material/usecase"
@@ -169,6 +172,7 @@ func SetupApp(cfg *config.Config, db *gorm.DB, log *zap.Logger) *fiber.App {
 	conversionRepo := materialinfra.NewMaterialConversionRepository(db)
 	materialUsageAdapter := materialinfra.NewUsageCheckerAdapter(db)
 	supplierRepo := supplierinfra.NewSupplierRepository(db)
+	customerRepo := customerinfra.NewCustomerRepository(db)
 
 	// Shared services
 	rateLimiter := limiter.NewMemoryRateLimiter()
@@ -189,6 +193,7 @@ func SetupApp(cfg *config.Config, db *gorm.DB, log *zap.Logger) *fiber.App {
 	materialUC := materialusecase.NewMaterialUsecase(materialRepo, conversionRepo, productRepo, uomRepo, txManager, log)
 	productUC := materialusecase.NewProductUsecase(productRepo, categoryRepo, brandRepo, materialRepo, materialUC, txManager, log)
 	supplierUC := supplierusecase.NewSupplierUsecase(supplierRepo, log)
+	customerUC := customerusecase.NewCustomerUsecase(customerRepo, log)
 	authUC := authusecase.NewAuthUsecase(userRepo, refreshRepo, jwtManager, rateLimiter, authusecase.AuthConfig{
 		AccessExpiration:  cfg.JWTExpiration,
 		RefreshExpiration: cfg.JWTRefreshExpiration,
@@ -208,6 +213,7 @@ func SetupApp(cfg *config.Config, db *gorm.DB, log *zap.Logger) *fiber.App {
 	materialdelivery.NewProductHandler(api, productUC, jwtManager, rbacUC)
 	materialdelivery.NewMaterialHandler(api, materialUC, jwtManager, rbacUC)
 	supplierdelivery.NewSupplierHandler(api, supplierUC, jwtManager, rbacUC)
+	customerdelivery.NewCustomerHandler(api, customerUC, jwtManager, rbacUC)
 
 	return app
 }
