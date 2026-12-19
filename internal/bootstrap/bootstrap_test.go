@@ -53,6 +53,7 @@ func TestSetupApp_OpenAPIDocs(t *testing.T) {
 		"/docs/modules/rbac.yaml",
 		"/docs/modules/uom.yaml",
 		"/docs/modules/material.yaml",
+		"/docs/modules/supplier.yaml",
 	}
 
 	for _, ep := range endpoints {

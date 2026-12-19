@@ -24,6 +24,9 @@ import (
 	rbacdelivery "github.com/bagusyanuar/flex-be/internal/modules/rbac/delivery"
 	rbacinfra "github.com/bagusyanuar/flex-be/internal/modules/rbac/infrastructure"
 	rbacusecase "github.com/bagusyanuar/flex-be/internal/modules/rbac/usecase"
+	supplierdelivery "github.com/bagusyanuar/flex-be/internal/modules/supplier/delivery"
+	supplierinfra "github.com/bagusyanuar/flex-be/internal/modules/supplier/infrastructure"
+	supplierusecase "github.com/bagusyanuar/flex-be/internal/modules/supplier/usecase"
 	uomdelivery "github.com/bagusyanuar/flex-be/internal/modules/uom/delivery"
 	uominfra "github.com/bagusyanuar/flex-be/internal/modules/uom/infrastructure"
 	uomusecase "github.com/bagusyanuar/flex-be/internal/modules/uom/usecase"
@@ -165,6 +168,7 @@ func SetupApp(cfg *config.Config, db *gorm.DB, log *zap.Logger) *fiber.App {
 	materialRepo := materialinfra.NewMaterialRepository(db)
 	conversionRepo := materialinfra.NewMaterialConversionRepository(db)
 	materialUsageAdapter := materialinfra.NewUsageCheckerAdapter(db)
+	supplierRepo := supplierinfra.NewSupplierRepository(db)
 
 	// Shared services
 	rateLimiter := limiter.NewMemoryRateLimiter()
@@ -184,6 +188,7 @@ func SetupApp(cfg *config.Config, db *gorm.DB, log *zap.Logger) *fiber.App {
 
 	materialUC := materialusecase.NewMaterialUsecase(materialRepo, conversionRepo, productRepo, uomRepo, txManager, log)
 	productUC := materialusecase.NewProductUsecase(productRepo, categoryRepo, brandRepo, materialRepo, materialUC, txManager, log)
+	supplierUC := supplierusecase.NewSupplierUsecase(supplierRepo, log)
 	authUC := authusecase.NewAuthUsecase(userRepo, refreshRepo, jwtManager, rateLimiter, authusecase.AuthConfig{
 		AccessExpiration:  cfg.JWTExpiration,
 		RefreshExpiration: cfg.JWTRefreshExpiration,
@@ -202,6 +207,7 @@ func SetupApp(cfg *config.Config, db *gorm.DB, log *zap.Logger) *fiber.App {
 	materialdelivery.NewBrandHandler(api, brandUC, jwtManager, rbacUC)
 	materialdelivery.NewProductHandler(api, productUC, jwtManager, rbacUC)
 	materialdelivery.NewMaterialHandler(api, materialUC, jwtManager, rbacUC)
+	supplierdelivery.NewSupplierHandler(api, supplierUC, jwtManager, rbacUC)
 
 	return app
 }
