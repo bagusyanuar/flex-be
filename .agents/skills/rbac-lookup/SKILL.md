@@ -115,8 +115,17 @@ When adding a lookup endpoint for an entity (e.g., `User`, `Category`, `Material
 1. Register `/lookup` **BEFORE** `/:id` in Fiber routes:
    ```go
    group := api.Group("/users", middleware.Auth(jwtManager))
-   group.Get("", middleware.RequireRoles("OWNER", "ADMIN"), h.List)
+   group.Get("", middleware.RequirePermission(permChecker, "user.view"), h.List)
    group.Get("/lookup", h.GetLookup)
-   group.Get("/:id", middleware.RequireRoles("OWNER", "ADMIN"), h.GetByID)
+   group.Get("/:id", middleware.RequirePermission(permChecker, "user.view"), h.GetByID)
    ```
 2. Return paginated results with `response.SuccessWithMeta`.
+
+---
+
+## 4. Permission Registry & Migration Seeding
+
+Whenever a new module or feature introduces RBAC-protected endpoints:
+1. Always seed its `<module>.<action>` permissions (e.g., `<module>.view`, `<module>.create`, `<module>.update`, `<module>.delete`) in the module's SQL `.up.sql` migration using `INSERT INTO permissions (...) VALUES (...) ON CONFLICT (code) DO NOTHING;`.
+2. Clean up those seeded permission codes in the matching `.down.sql` migration (`DELETE FROM permissions WHERE code IN (...);`).
+3. Ensure `New<Entity>Handler` accepts `permChecker middleware.PermissionChecker` and is wired with `rbacUC` in `internal/bootstrap/bootstrap.go`.

@@ -63,16 +63,18 @@ Create `<entity>_dto.go` and `<entity>_handler.go`:
   4. Map errors: `errors.Is(err, domain.ErrX)` to status codes via `response.Fail(c, ...)`.
   5. Return response via `response.Success` or `response.SuccessWithMeta`.
   6. Register static routes (e.g. `/lookup`) BEFORE parameterized routes (`/:id`).
+  7. Guard all administrative endpoints with `middleware.RequirePermission(permChecker, "<module>.<action>")` (keep `/lookup` open to all authenticated users).
 
-### 5. Layer 5: Database Migration (`migrations/`)
+### 5. Layer 5: Database Migration & RBAC Permission Seed (`migrations/`)
 Create SQL migration using `make migrate-create NAME=create_<entities>_table` (see `.agents/skills/db-migration/SKILL.md`):
-- Write `.up.sql` with table schema matching `<Entity>Model`, explicit constraints, SQLite-friendly types for synced tables, and indexes.
-- Write `.down.sql` with clean reversal (`DROP TABLE IF EXISTS ... CASCADE;`).
+- Write `.up.sql` with table schema matching `<Entity>Model`, explicit constraints, and indexes.
+- **Seed RBAC permissions** in `.up.sql` for any new module requiring access control (`INSERT INTO permissions (code, module, name, description) VALUES ('<module>.view', ...), ('<module>.create', ...), ('<module>.update', ...), ('<module>.delete', ...) ON CONFLICT (code) DO NOTHING;`).
+- Write `.down.sql` with clean reversal (`DELETE FROM permissions WHERE code IN (...);` and `DROP TABLE IF EXISTS ... CASCADE;`).
 
 ### 6. Wire in Bootstrap (`internal/bootstrap/bootstrap.go`)
-Register the new module's DI dependencies in `SetupApp`:
+Register the new module's DI dependencies in `SetupApp` (passing `jwtManager` and `rbacUC` as `middleware.PermissionChecker`):
 ```go
 <domain>Repo := <domain>infra.New<Entity>Repository(db)
 <domain>UC := <domain>usecase.New<Entity>Usecase(<domain>Repo, log)
-<domain>delivery.New<Entity>Handler(api, <domain>UC)
+<domain>delivery.New<Entity>Handler(api, <domain>UC, jwtManager, rbacUC)
 ```
