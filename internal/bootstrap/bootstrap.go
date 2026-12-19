@@ -31,6 +31,7 @@ import (
 	"github.com/bagusyanuar/flex-be/pkg/jwt"
 	"github.com/bagusyanuar/flex-be/pkg/limiter"
 	"github.com/bagusyanuar/flex-be/pkg/response"
+	"github.com/bagusyanuar/flex-be/pkg/trx"
 )
 
 // SetupApp initializes and configures the Fiber application with core middlewares,
@@ -109,17 +110,29 @@ func SetupApp(cfg *config.Config, db *gorm.DB, log *zap.Logger) *fiber.App {
 	uomRepo := uominfra.NewUoMRepository(db)
 	categoryRepo := materialinfra.NewCategoryRepository(db)
 	brandRepo := materialinfra.NewBrandRepository(db)
+	productRepo := materialinfra.NewProductRepository(db)
+	materialRepo := materialinfra.NewMaterialRepository(db)
+	conversionRepo := materialinfra.NewMaterialConversionRepository(db)
+	materialUsageAdapter := materialinfra.NewUsageCheckerAdapter(db)
 
 	// Shared services
 	rateLimiter := limiter.NewMemoryRateLimiter()
 	permCache := rbacinfra.NewPermissionCache()
+	txManager := trx.NewGormManager(db)
 
 	// Usecases
 	rbacUC := rbacusecase.NewRBACUsecase(roleRepo, permRepo, userRoleRepo, userRepo, permCache, log)
 	userUC := userusecase.NewUserUsecase(userRepo, refreshRepo, log)
 	uomUC := uomusecase.NewUoMUsecase(uomRepo, log)
+	uomUC.SetUsageChecker(conversionRepo)
+
 	categoryUC := materialusecase.NewCategoryUsecase(categoryRepo, log)
+	categoryUC.SetUsageChecker(materialUsageAdapter)
 	brandUC := materialusecase.NewBrandUsecase(brandRepo, log)
+	brandUC.SetUsageChecker(materialUsageAdapter)
+
+	materialUC := materialusecase.NewMaterialUsecase(materialRepo, conversionRepo, productRepo, uomRepo, txManager, log)
+	productUC := materialusecase.NewProductUsecase(productRepo, categoryRepo, brandRepo, materialRepo, materialUC, txManager, log)
 	authUC := authusecase.NewAuthUsecase(userRepo, refreshRepo, jwtManager, rateLimiter, authusecase.AuthConfig{
 		AccessExpiration:  cfg.JWTExpiration,
 		RefreshExpiration: cfg.JWTRefreshExpiration,
@@ -136,6 +149,8 @@ func SetupApp(cfg *config.Config, db *gorm.DB, log *zap.Logger) *fiber.App {
 	uomdelivery.NewUoMHandler(api, uomUC, jwtManager, rbacUC)
 	materialdelivery.NewCategoryHandler(api, categoryUC, jwtManager, rbacUC)
 	materialdelivery.NewBrandHandler(api, brandUC, jwtManager, rbacUC)
+	materialdelivery.NewProductHandler(api, productUC, jwtManager, rbacUC)
+	materialdelivery.NewMaterialHandler(api, materialUC, jwtManager, rbacUC)
 
 	return app
 }

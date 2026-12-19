@@ -177,20 +177,37 @@ func (h *CategoryHandler) Delete(c fiber.Ctx) error {
 func mapMaterialError(c fiber.Ctx, err error) error {
 	switch {
 	case errors.Is(err, domain.ErrCategoryNotFound),
-		errors.Is(err, domain.ErrBrandNotFound):
+		errors.Is(err, domain.ErrBrandNotFound),
+		errors.Is(err, domain.ErrProductNotFound),
+		errors.Is(err, domain.ErrMaterialNotFound),
+		errors.Is(err, domain.ErrUoMNotFound):
 		return response.Fail(c, fiber.StatusNotFound, "NOT_FOUND", err.Error())
 	case errors.Is(err, domain.ErrCategoryParentNotFound):
 		return response.Fail(c, fiber.StatusNotFound, "PARENT_CATEGORY_NOT_FOUND", err.Error())
 	case errors.Is(err, domain.ErrCategoryCodeAlreadyExists),
-		errors.Is(err, domain.ErrBrandCodeAlreadyExists):
+		errors.Is(err, domain.ErrBrandCodeAlreadyExists),
+		errors.Is(err, domain.ErrProductCodeAlreadyExists),
+		errors.Is(err, domain.ErrMaterialSKUAlreadyExists):
 		return response.Fail(c, fiber.StatusConflict, "CODE_EXISTS", err.Error())
 	case errors.Is(err, domain.ErrCategoryInUse),
-		errors.Is(err, domain.ErrBrandInUse):
+		errors.Is(err, domain.ErrBrandInUse),
+		errors.Is(err, domain.ErrProductInUse),
+		errors.Is(err, domain.ErrMaterialInUse),
+		errors.Is(err, domain.ErrProductTypeLocked),
+		errors.Is(err, domain.ErrBaseUoMLocked):
 		return response.Fail(c, fiber.StatusConflict, "RESOURCE_IN_USE", err.Error())
-	case errors.Is(err, domain.ErrCategoryCircularParent):
-		return response.Fail(c, fiber.StatusUnprocessableEntity, "CIRCULAR_PARENT", err.Error())
-	case errors.Is(err, domain.ErrInvalidStatus):
-		return response.Fail(c, fiber.StatusUnprocessableEntity, "INVALID_STATUS", err.Error())
+	case errors.Is(err, domain.ErrCategoryCircularParent),
+		errors.Is(err, domain.ErrInvalidStatus),
+		errors.Is(err, domain.ErrInvalidMaterialType),
+		errors.Is(err, domain.ErrUoMInactive),
+		errors.Is(err, domain.ErrDecimalNotAllowed),
+		errors.Is(err, domain.ErrInvalidConversionFactor),
+		errors.Is(err, domain.ErrDuplicateConversionUoM),
+		errors.Is(err, domain.ErrConversionSameAsBaseUoM),
+		errors.Is(err, domain.ErrMultipleDefaultPurchase),
+		errors.Is(err, domain.ErrMultipleDefaultSales),
+		errors.Is(err, domain.ErrInvalidSpecValue):
+		return response.Fail(c, fiber.StatusUnprocessableEntity, "VALIDATION_ERROR", err.Error())
 	default:
 		return response.Fail(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "an unexpected error occurred")
 	}

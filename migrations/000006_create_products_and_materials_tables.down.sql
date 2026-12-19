@@ -1,0 +1,3 @@
+DROP TABLE IF EXISTS material_uom_conversions CASCADE;
+DROP TABLE IF EXISTS materials CASCADE;
+DROP TABLE IF EXISTS products CASCADE;
