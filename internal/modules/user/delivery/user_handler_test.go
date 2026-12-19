@@ -84,7 +84,7 @@ func setupUserTestApp(t *testing.T) (*fiber.App, *jwt.Manager, *stubUserRepo) {
 
 	app := fiber.New()
 	api := app.Group("/api/v1")
-	delivery.NewUserHandler(api, uc, jwtMgr)
+	delivery.NewUserHandler(api, uc, jwtMgr, nil)
 	return app, jwtMgr, repo
 }
 

@@ -20,18 +20,25 @@ type UserHandler struct {
 }
 
 // NewUserHandler registers user routes on the provided API router group.
-func NewUserHandler(api fiber.Router, uc *usecase.UserUsecase, jwtManager *jwt.Manager) *UserHandler {
+func NewUserHandler(api fiber.Router, uc *usecase.UserUsecase, jwtManager *jwt.Manager, permChecker middleware.PermissionChecker) *UserHandler {
 	h := &UserHandler{uc: uc}
 
+	requirePerm := func(code string) fiber.Handler {
+		if permChecker == nil {
+			return func(c fiber.Ctx) error { return c.Next() }
+		}
+		return middleware.RequirePermission(permChecker, code)
+	}
+
 	group := api.Group("/users", middleware.Auth(jwtManager))
-	group.Get("", h.List)
-	group.Get("/lookup", h.GetLookup) // Registered BEFORE /:id
-	group.Get("/:id", h.GetByID)
-	group.Post("", h.Create)
-	group.Put("/:id", h.Update)
-	group.Patch("/:id/status", h.UpdateStatus)
-	group.Patch("/:id/reset-password", h.ResetPassword)
-	group.Delete("/:id", h.Delete)
+	group.Get("", requirePerm("user.view"), h.List)
+	group.Get("/lookup", h.GetLookup) // Registered BEFORE /:id; open to all authenticated users
+	group.Get("/:id", requirePerm("user.view"), h.GetByID)
+	group.Post("", requirePerm("user.create"), h.Create)
+	group.Put("/:id", requirePerm("user.update"), h.Update)
+	group.Patch("/:id/status", requirePerm("user.update"), h.UpdateStatus)
+	group.Patch("/:id/reset-password", requirePerm("user.reset_password"), h.ResetPassword)
+	group.Delete("/:id", requirePerm("user.delete"), h.Delete)
 
 	return h
 }
