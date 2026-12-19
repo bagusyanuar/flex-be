@@ -42,6 +42,25 @@ type RefreshInput struct {
 	IPAddress       string
 }
 
+// UserRoleSummary represents a minimal role attached to an authenticated user.
+type UserRoleSummary struct {
+	ID   string
+	Code string
+	Name string
+}
+
+// UserAuthContext represents effective RBAC roles and permissions for a user.
+type UserAuthContext struct {
+	IsAdministrator bool
+	Roles           []UserRoleSummary
+	Permissions     []string
+}
+
+// RBACProvider fetches effective RBAC roles and permissions for a user.
+type RBACProvider interface {
+	GetUserAuthContext(ctx context.Context, userID string) (UserAuthContext, error)
+}
+
 // AuthTokens contains the issued access token, refresh token, and user profile.
 type AuthTokens struct {
 	AccessToken      string
@@ -49,16 +68,24 @@ type AuthTokens struct {
 	RefreshToken     string
 	RefreshExpiresAt time.Time
 	User             *userdomain.User
+	AuthContext      UserAuthContext
+}
+
+// MeResult contains the authenticated user's profile and effective RBAC context.
+type MeResult struct {
+	User        *userdomain.User
+	AuthContext UserAuthContext
 }
 
 // AuthUsecase implements authentication, token rotation, and password change logic.
 type AuthUsecase struct {
-	userRepo    userdomain.UserRepository
-	refreshRepo domain.RefreshTokenRepository
-	jwtManager  *jwt.Manager
-	rateLimiter limiter.RateLimiter
-	cfg         AuthConfig
-	log         *zap.Logger
+	userRepo     userdomain.UserRepository
+	refreshRepo  domain.RefreshTokenRepository
+	rbacProvider RBACProvider
+	jwtManager   *jwt.Manager
+	rateLimiter  limiter.RateLimiter
+	cfg          AuthConfig
+	log          *zap.Logger
 }
 
 // NewAuthUsecase constructs an AuthUsecase.
@@ -78,6 +105,11 @@ func NewAuthUsecase(
 		cfg:         cfg,
 		log:         log,
 	}
+}
+
+// SetRBACProvider attaches an optional RBACProvider for populating roles and permissions.
+func (uc *AuthUsecase) SetRBACProvider(provider RBACProvider) {
+	uc.rbacProvider = provider
 }
 
 // Login authenticates a user by username and password and issues an access/refresh token pair.
@@ -192,8 +224,8 @@ func (uc *AuthUsecase) Logout(ctx context.Context, rawRefreshToken string) error
 	return nil
 }
 
-// Me returns the currently authenticated user's profile.
-func (uc *AuthUsecase) Me(ctx context.Context, userID string) (*userdomain.User, error) {
+// Me returns the currently authenticated user's profile and RBAC context.
+func (uc *AuthUsecase) Me(ctx context.Context, userID string) (*MeResult, error) {
 	u, err := uc.userRepo.GetByID(ctx, userID)
 	if err != nil {
 		return nil, err
@@ -201,7 +233,10 @@ func (uc *AuthUsecase) Me(ctx context.Context, userID string) (*userdomain.User,
 	if u.Status != userdomain.StatusActive {
 		return nil, domain.ErrUserInactive
 	}
-	return u, nil
+	return &MeResult{
+		User:        u,
+		AuthContext: uc.loadAuthContext(ctx, u.ID),
+	}, nil
 }
 
 // ChangePassword verifies the current password, updates the password, and revokes all sessions.
@@ -271,7 +306,20 @@ func (uc *AuthUsecase) issueTokenPair(ctx context.Context, u *userdomain.User, u
 		RefreshToken:     rawRefresh,
 		RefreshExpiresAt: refreshExpiresAt,
 		User:             u,
+		AuthContext:      uc.loadAuthContext(ctx, u.ID),
 	}, nil
+}
+
+func (uc *AuthUsecase) loadAuthContext(ctx context.Context, userID string) UserAuthContext {
+	if uc.rbacProvider == nil {
+		return UserAuthContext{Roles: []UserRoleSummary{}, Permissions: []string{}}
+	}
+	authCtx, err := uc.rbacProvider.GetUserAuthContext(ctx, userID)
+	if err != nil {
+		uc.log.Warn("failed to load RBAC auth context", zap.String("user_id", userID), zap.Error(err))
+		return UserAuthContext{Roles: []UserRoleSummary{}, Permissions: []string{}}
+	}
+	return authCtx
 }
 
 func (uc *AuthUsecase) recordFailedAttempt(ctx context.Context, key string) {

@@ -75,7 +75,7 @@ func (h *AuthHandler) Login(c fiber.Ctx) error {
 		AccessToken: tokens.AccessToken,
 		TokenType:   "Bearer",
 		ExpiresIn:   tokens.ExpiresIn,
-		User:        toAuthUserResponse(tokens.User),
+		User:        toAuthUserResponse(tokens.User, tokens.AuthContext),
 	})
 }
 
@@ -101,7 +101,7 @@ func (h *AuthHandler) Refresh(c fiber.Ctx) error {
 		AccessToken: tokens.AccessToken,
 		TokenType:   "Bearer",
 		ExpiresIn:   tokens.ExpiresIn,
-		User:        toAuthUserResponse(tokens.User),
+		User:        toAuthUserResponse(tokens.User, tokens.AuthContext),
 	})
 }
 
@@ -121,12 +121,12 @@ func (h *AuthHandler) Me(c fiber.Ctx) error {
 		return response.Fail(c, fiber.StatusUnauthorized, "AUTH_UNAUTHORIZED", "unauthorized")
 	}
 
-	u, err := h.uc.Me(c.Context(), userID)
+	me, err := h.uc.Me(c.Context(), userID)
 	if err != nil {
 		return mapAuthError(c, err)
 	}
 
-	return response.Success(c, fiber.StatusOK, "", toAuthUserResponse(u))
+	return response.Success(c, fiber.StatusOK, "", toAuthUserResponse(me.User, me.AuthContext))
 }
 
 func (h *AuthHandler) ChangePassword(c fiber.Ctx) error {
