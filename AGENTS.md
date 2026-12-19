@@ -60,8 +60,9 @@ Whenever you are writing, refactoring, or generating code in this repository:
 - [go-security-audit](.agents/skills/go-security-audit/SKILL.md): OWASP checklist, SQLi prevention, and log sanitization.
 - [observability-health](.agents/skills/observability-health/SKILL.md): Kubernetes liveness/readiness probes and Prometheus metrics.
 
-## Rules Index
+## Rules & Docs Index
 
+- [PRD.md](docs/prd/PRD.md): Global Product Requirements Document (Phase 1 scope, roadmap, roles, and module breakdown index).
 - [multi-tenancy.md](.agents/rules/multi-tenancy.md): Phase 1 Single-Tenant policy and future expansion readiness.
 - [rbac-lookup.md](.agents/rules/rbac-lookup.md): Decoupling administrative CRUD from operational lookup endpoints, RBAC matrix, and Fiber route ordering.
 - [architecture.md](.agents/rules/architecture.md): Complete guidelines for Directory Structure, Layers, Dependency Inversion, and Cross-Module Composition.

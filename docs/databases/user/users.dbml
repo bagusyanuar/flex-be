@@ -1,0 +1,23 @@
+// Table: users (Module: user)
+// Phase 1: Single-Tenant (role_id / RBAC deferred to RBAC scope)
+
+Table users {
+  id uuid [pk, default: `gen_random_uuid()`, note: 'UUID v4 primary key']
+  name varchar(150) [not null, note: 'Full display name']
+  username varchar(50) [not null, note: 'Unique login identifier (lowercase, active records only)']
+  email varchar(255) [note: 'Optional nullable email (unused in current phase)']
+  password_hash varchar(255) [not null, note: 'bcrypt hash; NEVER returned in API responses or lookups']
+  status varchar(20) [not null, default: 'ACTIVE', note: 'ACTIVE | INACTIVE']
+  last_login_at timestamptz [note: 'Timestamp of last successful login']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz [note: 'Soft delete timestamp']
+
+  indexes {
+    username [unique, name: 'uq_users_username_active', note: 'PostgreSQL partial unique index: WHERE deleted_at IS NULL']
+    status [name: 'idx_users_status']
+    deleted_at [name: 'idx_users_deleted_at']
+  }
+
+  Note: 'Web Admin users. RBAC role assignment will be added in the RBAC module scope.'
+}

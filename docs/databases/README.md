@@ -1,0 +1,26 @@
+# Database Schema Documentation (Phase 1 — Single-Tenant)
+
+Direktori ini berisi dokumentasi skema tabel PostgreSQL untuk **Flex Inventory** dalam format **DBML** (*Database Markup Language*), diorganisasikan per modul dengan **satu file `.dbml` per tabel**, ditambah [schema.dbml](schema.dbml) sebagai gabungan lengkap untuk visualisasi ERD (misalnya di [dbdiagram.io](https://dbdiagram.io)).
+
+---
+
+## Struktur Direktori
+
+```text
+docs/databases/
+├── README.md
+├── schema.dbml                          # Gabungan seluruh tabel Phase 1 (siap import ke dbdiagram.io)
+├── user/
+│   └── users.dbml                       # Akun pengguna Web Admin (RBAC menyusul di scope RBAC)
+└── auth/
+    └── refresh_tokens.dbml              # Sesi refresh token (HttpOnly cookie, rotasi & revokasi)
+```
+
+---
+
+## Konvensi Skema
+
+1. **Single-Tenant Phase 1**: Belum menggunakan kolom `organization_id`, `brand_id`, atau `outlet_id`. Semua primary key menggunakan `uuid` (`gen_random_uuid()`).
+2. **Presisi Keuangan**: Seluruh nominal uang disimpan sebagai `bigint` dalam satuan terkecil (`pkg/money`) berpasangan dengan `currency` (`IDR`).
+3. **Soft Delete & Partial Unique Index**: Tabel master/utama menggunakan `deleted_at timestamptz` dengan unique index bersyarat `WHERE deleted_at IS NULL` agar nilai unik (seperti `username` atau `sku`) tetap bisa dipakai ulang setelah data dihapus.
+4. **Sinkronisasi Migrasi**: Setiap perubahan skema wajib didokumentasikan di `.dbml` terlebih dahulu sebelum membuat file migrasi SQL di `migrations/`.

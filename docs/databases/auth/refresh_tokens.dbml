@@ -1,0 +1,20 @@
+// Table: refresh_tokens (Module: auth)
+// Stores hashed refresh tokens for Web Admin HttpOnly cookie sessions
+
+Table refresh_tokens {
+  id uuid [pk, default: `gen_random_uuid()`, note: 'UUID v4 primary key']
+  user_id uuid [not null, ref: > users.id, note: 'Owner user ID']
+  token_hash varchar(64) [not null, unique, note: 'SHA-256 hex digest of raw refresh token']
+  user_agent text [note: 'Client User-Agent string at token issuance']
+  ip_address varchar(45) [note: 'Client IPv4/IPv6 address at token issuance']
+  expires_at timestamptz [not null, note: 'Token expiration timestamp']
+  revoked_at timestamptz [note: 'Set when rotated, logged out, password changed/reset, or user deactivated']
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    user_id [name: 'idx_refresh_tokens_user_id']
+    expires_at [name: 'idx_refresh_tokens_expires_at']
+  }
+
+  Note: 'Revocable refresh token sessions for Web Admin HttpOnly cookie authentication.'
+}
