@@ -29,6 +29,8 @@ docs/databases/
     └── material_uom_conversions.dbml    # Aturan konversi multi-satuan per varian material
 └── supplier/
     └── suppliers.dbml                   # Data master supplier (minimalis Fase 1)
+└── customer/
+    └── customers.dbml                   # Data master customer B2B (minimalis Fase 1)
 ```
 
 ---

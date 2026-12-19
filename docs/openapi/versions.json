@@ -30,6 +30,11 @@
       "label": "06 - Supplier",
       "version": "1.0.0",
       "spec": "/docs/modules/supplier.yaml"
+    },
+    "customer": {
+      "label": "07 - Customer",
+      "version": "1.0.0",
+      "spec": "/docs/modules/customer.yaml"
     }
   }
 }

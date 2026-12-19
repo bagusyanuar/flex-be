@@ -1,0 +1,216 @@
+openapi: 3.0.3
+info:
+  title: Flex Inventory API — Customer Module
+  version: 1.0.0
+  description: Minimalist Phase 1 B2B customer master management & combobox lookup.
+
+servers:
+  - url: /api/v1
+
+tags:
+  - name: Customers
+    description: Customer CRUD & combobox lookup
+
+paths:
+  /customers:
+    get:
+      tags: [Customers]
+      summary: List customers (paginated)
+      description: "Permission: `customer.view`"
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - $ref: '../common.yaml#/components/parameters/PageParam'
+        - $ref: '../common.yaml#/components/parameters/PerPageParam'
+        - $ref: '../common.yaml#/components/parameters/SearchParam'
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [ACTIVE, INACTIVE]
+      responses:
+        '200':
+          description: Paginated customers
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/CustomerResponse' }
+                  meta: { $ref: '../common.yaml#/components/schemas/PaginationMeta' }
+        '401': { $ref: '../common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: '../common.yaml#/components/responses/Forbidden' }
+
+    post:
+      tags: [Customers]
+      summary: Create a new customer
+      description: "Permission: `customer.create`"
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CustomerRequest' }
+      responses:
+        '201':
+          description: Customer created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/CustomerResponse' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /customers/lookup:
+    get:
+      tags: [Customers]
+      summary: Lookup active customers for SO/DO comboboxes
+      description: Open to all authenticated users. Returns minimal projection (`id`, `name`) of `ACTIVE` customers.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - $ref: '../common.yaml#/components/parameters/PageParam'
+        - $ref: '../common.yaml#/components/parameters/PerPageParam'
+        - $ref: '../common.yaml#/components/parameters/SearchParam'
+      responses:
+        '200':
+          description: Active customer lookup items
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/CustomerLookupResponse' }
+                  meta: { $ref: '../common.yaml#/components/schemas/PaginationMeta' }
+
+  /customers/{id}:
+    get:
+      tags: [Customers]
+      summary: Get customer by ID
+      description: "Permission: `customer.view`"
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Customer detail
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/CustomerResponse' }
+        '404': { $ref: '../common.yaml#/components/responses/NotFound' }
+
+    put:
+      tags: [Customers]
+      summary: Update customer
+      description: "Permission: `customer.update`"
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CustomerRequest' }
+      responses:
+        '200': { description: Customer updated }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+    delete:
+      tags: [Customers]
+      summary: Soft-delete customer
+      description: "Permission: `customer.delete`. Rejected with 409 if referenced by sales records."
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Customer deleted }
+        '409': { $ref: '../common.yaml#/components/responses/Conflict' }
+
+  /customers/{id}/status:
+    patch:
+      tags: [Customers]
+      summary: Activate or deactivate customer
+      description: "Permission: `customer.update`"
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [ACTIVE, INACTIVE]
+      responses:
+        '200': { description: Customer status updated }
+
+components:
+  securitySchemes:
+    BearerAuth:
+      $ref: '../common.yaml#/components/securitySchemes/BearerAuth'
+
+  responses:
+    ValidationError:
+      description: Field validation error
+      content:
+        application/json:
+          schema:
+            $ref: '../common.yaml#/components/schemas/ValidationErrorResponse'
+          example:
+            success: false
+            error:
+              code: VALIDATION_ERROR
+              message: validation failed
+              details:
+                name:
+                  - name harus berupa field yang wajib diisi
+
+  schemas:
+    CustomerRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          maxLength: 150
+          example: Percetakan Maju Jaya
+        phone:
+          type: string
+          maxLength: 30
+          nullable: true
+          example: '081999888777'
+        address:
+          type: string
+          nullable: true
+          example: Jl. Kemang Raya No. 8, Jakarta
+
+    CustomerResponse:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        phone: { type: string, nullable: true }
+        address: { type: string, nullable: true }
+        status: { type: string, enum: [ACTIVE, INACTIVE] }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    CustomerLookupResponse:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
