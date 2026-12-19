@@ -113,7 +113,8 @@ Setiap modul pada Fase 1 akan memiliki dokumen PRD detail di `docs/prd/modules/`
 | 1 | `auth` & `user` | [auth-user.md](modules/auth-user.md) | Autentikasi JWT (`username` + `HttpOnly` cookie), Manajemen User, Reset Password & Lookup |
 | 1b | `rbac` | [rbac.md](modules/rbac.md) | Multi-Role (`user_roles`), Permission Checklist (`role_permissions`), & Bypass `ADMINISTRATOR` |
 | 2 | `uom` & `material` | [material-uom.md](modules/material-uom.md) | Kategori, Brand, Spesifikasi Bahan Printing, UoM & Konversi |
-| 3 | `supplier` & `customer` | `docs/prd/modules/partner.md` | Data Master Supplier & Customer B2B |
+| 3 | `supplier` | [supplier.md](modules/supplier.md) | Data Master Supplier (Minimalis) |
+| 3b | `customer` | `docs/prd/modules/customer.md` | Data Master Customer B2B |
 | 4 | `inventory` | `docs/prd/modules/inventory.md` | Stock Ledger, On-Hand/Reserved, Adjustment, Opname |
 | 5 | `purchase` | `docs/prd/modules/purchase.md` | Purchase Order (PO) & Goods Receipt Note (GRN) |
 | 6 | `sales` | `docs/prd/modules/sales.md` | Sales Order (SO), Surat Jalan (DO), & Invoice B2B |

@@ -27,6 +27,8 @@ docs/databases/
     ├── products.dbml                    # Produk induk (Layer 1)
     ├── materials.dbml                   # Varian SKU fisik & spesifikasi teknis (Layer 2)
     └── material_uom_conversions.dbml    # Aturan konversi multi-satuan per varian material
+└── supplier/
+    └── suppliers.dbml                   # Data master supplier (minimalis Fase 1)
 ```
 
 ---

@@ -25,6 +25,11 @@
       "label": "05 - Material (Categories, Brands, Products, SKUs)",
       "version": "1.0.0",
       "spec": "/docs/modules/material.yaml"
+    },
+    "supplier": {
+      "label": "06 - Supplier",
+      "version": "1.0.0",
+      "spec": "/docs/modules/supplier.yaml"
     }
   }
 }

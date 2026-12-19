@@ -1,0 +1,216 @@
+openapi: 3.0.3
+info:
+  title: Flex Inventory API — Supplier Module
+  version: 1.0.0
+  description: Minimalist Phase 1 supplier master management & combobox lookup.
+
+servers:
+  - url: /api/v1
+
+tags:
+  - name: Suppliers
+    description: Supplier CRUD & combobox lookup
+
+paths:
+  /suppliers:
+    get:
+      tags: [Suppliers]
+      summary: List suppliers (paginated)
+      description: "Permission: `supplier.view`"
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - $ref: '../common.yaml#/components/parameters/PageParam'
+        - $ref: '../common.yaml#/components/parameters/PerPageParam'
+        - $ref: '../common.yaml#/components/parameters/SearchParam'
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [ACTIVE, INACTIVE]
+      responses:
+        '200':
+          description: Paginated suppliers
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/SupplierResponse' }
+                  meta: { $ref: '../common.yaml#/components/schemas/PaginationMeta' }
+        '401': { $ref: '../common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: '../common.yaml#/components/responses/Forbidden' }
+
+    post:
+      tags: [Suppliers]
+      summary: Create a new supplier
+      description: "Permission: `supplier.create`"
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SupplierRequest' }
+      responses:
+        '201':
+          description: Supplier created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/SupplierResponse' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /suppliers/lookup:
+    get:
+      tags: [Suppliers]
+      summary: Lookup active suppliers for PO comboboxes
+      description: Open to all authenticated users. Returns minimal projection (`id`, `name`) of `ACTIVE` suppliers.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - $ref: '../common.yaml#/components/parameters/PageParam'
+        - $ref: '../common.yaml#/components/parameters/PerPageParam'
+        - $ref: '../common.yaml#/components/parameters/SearchParam'
+      responses:
+        '200':
+          description: Active supplier lookup items
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/SupplierLookupResponse' }
+                  meta: { $ref: '../common.yaml#/components/schemas/PaginationMeta' }
+
+  /suppliers/{id}:
+    get:
+      tags: [Suppliers]
+      summary: Get supplier by ID
+      description: "Permission: `supplier.view`"
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Supplier detail
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/SupplierResponse' }
+        '404': { $ref: '../common.yaml#/components/responses/NotFound' }
+
+    put:
+      tags: [Suppliers]
+      summary: Update supplier
+      description: "Permission: `supplier.update`"
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SupplierRequest' }
+      responses:
+        '200': { description: Supplier updated }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+    delete:
+      tags: [Suppliers]
+      summary: Soft-delete supplier
+      description: "Permission: `supplier.delete`. Rejected with 409 if referenced by purchase records."
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Supplier deleted }
+        '409': { $ref: '../common.yaml#/components/responses/Conflict' }
+
+  /suppliers/{id}/status:
+    patch:
+      tags: [Suppliers]
+      summary: Activate or deactivate supplier
+      description: "Permission: `supplier.update`"
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [ACTIVE, INACTIVE]
+      responses:
+        '200': { description: Supplier status updated }
+
+components:
+  securitySchemes:
+    BearerAuth:
+      $ref: '../common.yaml#/components/securitySchemes/BearerAuth'
+
+  responses:
+    ValidationError:
+      description: Field validation error
+      content:
+        application/json:
+          schema:
+            $ref: '../common.yaml#/components/schemas/ValidationErrorResponse'
+          example:
+            success: false
+            error:
+              code: VALIDATION_ERROR
+              message: validation failed
+              details:
+                name:
+                  - name harus berupa field yang wajib diisi
+
+  schemas:
+    SupplierRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          maxLength: 150
+          example: PT Surya Digital Print
+        phone:
+          type: string
+          maxLength: 30
+          nullable: true
+          example: '081234567890'
+        address:
+          type: string
+          nullable: true
+          example: Jl. Mangga Dua Raya No. 12, Jakarta
+
+    SupplierResponse:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        phone: { type: string, nullable: true }
+        address: { type: string, nullable: true }
+        status: { type: string, enum: [ACTIVE, INACTIVE] }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    SupplierLookupResponse:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }

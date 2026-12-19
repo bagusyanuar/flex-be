@@ -1,0 +1,20 @@
+// Table: suppliers (Module: supplier)
+
+Table suppliers {
+  id uuid [pk, default: `gen_random_uuid()`, note: 'UUID v4 primary key']
+  name varchar(150) [not null, note: 'Supplier name']
+  phone varchar(30) [note: 'Optional phone/WhatsApp number']
+  address text [note: 'Optional supplier address']
+  status varchar(20) [not null, default: 'ACTIVE', note: 'ACTIVE | INACTIVE']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz [note: 'Soft delete timestamp']
+
+  indexes {
+    name [name: 'idx_suppliers_name']
+    status [name: 'idx_suppliers_status']
+    deleted_at [name: 'idx_suppliers_deleted_at']
+  }
+
+  Note: 'Minimalist supplier master for Phase 1 purchasing.'
+}
