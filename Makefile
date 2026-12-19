@@ -1,4 +1,4 @@
-.PHONY: help dev run build test tidy lint migrate-create migrate-up migrate-down migrate-fresh migrate-version migrate-force
+.PHONY: help dev run seed build test tidy lint migrate-create migrate-up migrate-down migrate-fresh migrate-version migrate-force
 
 # Load .env file if present
 ifneq (,$(wildcard .env))
@@ -23,6 +23,9 @@ dev: ## Run application with live reloading (Air)
 
 run: ## Run application locally
 	@go run ./cmd/api
+
+seed: ## Run database seeder (administrator user & role)
+	@go run ./cmd/seed
 
 build: ## Build binary executable
 	@mkdir -p bin

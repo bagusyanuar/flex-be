@@ -16,6 +16,9 @@ import (
 	authdelivery "github.com/bagusyanuar/flex-be/internal/modules/auth/delivery"
 	authinfra "github.com/bagusyanuar/flex-be/internal/modules/auth/infrastructure"
 	authusecase "github.com/bagusyanuar/flex-be/internal/modules/auth/usecase"
+	rbacdelivery "github.com/bagusyanuar/flex-be/internal/modules/rbac/delivery"
+	rbacinfra "github.com/bagusyanuar/flex-be/internal/modules/rbac/infrastructure"
+	rbacusecase "github.com/bagusyanuar/flex-be/internal/modules/rbac/usecase"
 	userdelivery "github.com/bagusyanuar/flex-be/internal/modules/user/delivery"
 	userinfra "github.com/bagusyanuar/flex-be/internal/modules/user/infrastructure"
 	userusecase "github.com/bagusyanuar/flex-be/internal/modules/user/usecase"
@@ -94,11 +97,16 @@ func SetupApp(cfg *config.Config, db *gorm.DB, log *zap.Logger) *fiber.App {
 	// Repositories
 	userRepo := userinfra.NewUserRepository(db)
 	refreshRepo := authinfra.NewRefreshTokenRepository(db)
+	roleRepo := rbacinfra.NewRoleRepository(db)
+	permRepo := rbacinfra.NewPermissionRepository(db)
+	userRoleRepo := rbacinfra.NewUserRoleRepository(db)
 
 	// Shared services
 	rateLimiter := limiter.NewMemoryRateLimiter()
+	permCache := rbacinfra.NewPermissionCache()
 
 	// Usecases
+	rbacUC := rbacusecase.NewRBACUsecase(roleRepo, permRepo, userRoleRepo, userRepo, permCache, log)
 	userUC := userusecase.NewUserUsecase(userRepo, refreshRepo, log)
 	authUC := authusecase.NewAuthUsecase(userRepo, refreshRepo, jwtManager, rateLimiter, authusecase.AuthConfig{
 		AccessExpiration:  cfg.JWTExpiration,
@@ -106,13 +114,39 @@ func SetupApp(cfg *config.Config, db *gorm.DB, log *zap.Logger) *fiber.App {
 		MaxLoginAttempts:  cfg.AuthMaxLoginAttempts,
 		LockoutDuration:   cfg.AuthLockoutDuration,
 	}, log)
+	authUC.SetRBACProvider(&authRBACAdapter{rbacUC: rbacUC})
 
 	// HTTP Handlers
 	isProd := cfg.AppEnv == "production"
 	authdelivery.NewAuthHandler(api, authUC, jwtManager, cfg.RefreshTokenCookieName, isProd)
-	userdelivery.NewUserHandler(api, userUC, jwtManager)
+	userdelivery.NewUserHandler(api, userUC, jwtManager, rbacUC)
+	rbacdelivery.NewRBACHandler(api, rbacUC, jwtManager)
 
 	return app
+}
+
+type authRBACAdapter struct {
+	rbacUC *rbacusecase.RBACUsecase
+}
+
+func (a *authRBACAdapter) GetUserAuthContext(ctx context.Context, userID string) (authusecase.UserAuthContext, error) {
+	info, err := a.rbacUC.GetUserAuthInfo(ctx, userID)
+	if err != nil {
+		return authusecase.UserAuthContext{}, err
+	}
+	roles := make([]authusecase.UserRoleSummary, len(info.Roles))
+	for i, r := range info.Roles {
+		roles[i] = authusecase.UserRoleSummary{
+			ID:   r.ID,
+			Code: r.Code,
+			Name: r.Name,
+		}
+	}
+	return authusecase.UserAuthContext{
+		IsAdministrator: info.IsAdministrator,
+		Roles:           roles,
+		Permissions:     info.Permissions,
+	}, nil
 }
 
 func initJWTManager(cfg *config.Config, log *zap.Logger) *jwt.Manager {

@@ -9,6 +9,7 @@ import (
 )
 
 func TestLoad_DefaultsAndEnvOverride(t *testing.T) {
+	t.Chdir(t.TempDir())
 	t.Setenv("APP_PORT", "9090")
 	t.Setenv("CORS_ALLOWED_ORIGINS", "http://localhost:3000, http://localhost:5173")
 
