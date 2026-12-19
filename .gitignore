@@ -1,0 +1,29 @@
+# Binaries and build artifacts
+bin/
+tmp/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+*.log
+storage/logs/
+
+# Environment files
+.env
+!.env.example
+
+# Backup & scratch
+_backup_pre_cleanup/
+scratch/
+
+# OS and IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Graphify
+graphify-out/
