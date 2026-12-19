@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rsa"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -11,6 +12,7 @@ import (
 	"go.uber.org/zap"
 	"gorm.io/gorm"
 
+	"github.com/bagusyanuar/flex-be/docs/openapi"
 	"github.com/bagusyanuar/flex-be/internal/config"
 	"github.com/bagusyanuar/flex-be/internal/middleware"
 	authdelivery "github.com/bagusyanuar/flex-be/internal/modules/auth/delivery"
@@ -89,7 +91,56 @@ func SetupApp(cfg *config.Config, db *gorm.DB, log *zap.Logger) *fiber.App {
 		return response.Success(c, fiber.StatusOK, "welcome to Flex Inventory API", fiber.Map{
 			"name":    cfg.AppName,
 			"version": "1.0.0",
+			"docs":    "/docs",
 		})
+	})
+
+	// Embedded Modular OpenAPI / Swagger UI
+	app.Get("/docs", func(c fiber.Ctx) error {
+		content, err := openapi.FS.ReadFile("index.html")
+		if err != nil {
+			return response.Fail(c, fiber.StatusInternalServerError, "DOCS_ERROR", "failed to load API documentation")
+		}
+		c.Set(fiber.HeaderContentType, "text/html; charset=utf-8")
+		return c.Send(content)
+	})
+
+	app.Get("/docs/common.yaml", func(c fiber.Ctx) error {
+		content, err := openapi.FS.ReadFile("common.yaml")
+		if err != nil {
+			return response.Fail(c, fiber.StatusNotFound, "NOT_FOUND", "specification not found")
+		}
+		c.Set(fiber.HeaderContentType, "application/yaml; charset=utf-8")
+		return c.Send(content)
+	})
+
+	app.Get("/docs/versions.json", func(c fiber.Ctx) error {
+		content, err := openapi.FS.ReadFile("versions.json")
+		if err != nil {
+			return response.Fail(c, fiber.StatusNotFound, "NOT_FOUND", "versions manifest not found")
+		}
+		c.Set(fiber.HeaderContentType, "application/json; charset=utf-8")
+		return c.Send(content)
+	})
+
+	app.Get("/docs/modules/:name", func(c fiber.Ctx) error {
+		name := c.Params("name")
+		if !strings.HasSuffix(name, ".yaml") || strings.Contains(name, "/") || strings.Contains(name, "..") {
+			return response.Fail(c, fiber.StatusNotFound, "NOT_FOUND", "module specification not found")
+		}
+		content, err := openapi.FS.ReadFile("modules/" + name)
+		if err != nil {
+			return response.Fail(c, fiber.StatusNotFound, "NOT_FOUND", "module specification not found")
+		}
+		c.Set(fiber.HeaderContentType, "application/yaml; charset=utf-8")
+		return c.Send(content)
+	})
+
+	app.Get("/swagger", func(c fiber.Ctx) error {
+		return c.Redirect().Status(fiber.StatusFound).To("/docs")
+	})
+	app.Get("/swagger/*", func(c fiber.Ctx) error {
+		return c.Redirect().Status(fiber.StatusFound).To("/docs")
 	})
 
 	// Initialize RS256 JWT Manager

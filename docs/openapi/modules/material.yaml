@@ -1,0 +1,576 @@
+openapi: 3.0.3
+info:
+  title: Flex Inventory API — Material Catalog Module
+  version: 1.0.0
+  description: Hierarchical categories, brands, 2-layer products & material SKU variants, explicit specs, and UoM conversions.
+
+servers:
+  - url: /api/v1
+
+tags:
+  - name: Categories
+    description: Hierarchical material categories
+  - name: Brands
+    description: Material brands / manufacturers
+  - name: Products
+    description: Layer 1 parent products
+  - name: Materials
+    description: Layer 2 physical SKU variants & UoM conversions
+
+paths:
+  /categories:
+    get:
+      tags: [Categories]
+      summary: List categories (paginated)
+      description: "Permission: `material.view`"
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - $ref: '../common.yaml#/components/parameters/PageParam'
+        - $ref: '../common.yaml#/components/parameters/PerPageParam'
+        - $ref: '../common.yaml#/components/parameters/SearchParam'
+        - name: parent_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: status
+          in: query
+          schema: { type: string, enum: [ACTIVE, INACTIVE] }
+      responses:
+        '200':
+          description: Paginated categories
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/CategoryResponse' }
+                  meta: { $ref: '../common.yaml#/components/schemas/PaginationMeta' }
+    post:
+      tags: [Categories]
+      summary: Create category
+      description: "Permission: `material.create`"
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CategoryRequest' }
+      responses:
+        '201': { description: Category created }
+        '409': { $ref: '../common.yaml#/components/responses/Conflict' }
+
+  /categories/lookup:
+    get:
+      tags: [Categories]
+      summary: Lookup active categories
+      description: Open to all authenticated users.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - $ref: '../common.yaml#/components/parameters/PageParam'
+        - $ref: '../common.yaml#/components/parameters/PerPageParam'
+        - $ref: '../common.yaml#/components/parameters/SearchParam'
+        - name: parent_id
+          in: query
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Active categories }
+
+  /categories/{id}:
+    get:
+      tags: [Categories]
+      summary: Get category by ID
+      description: "Permission: `material.view`"
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Category detail }
+    put:
+      tags: [Categories]
+      summary: Update category (prevents circular parent)
+      description: "Permission: `material.update`"
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CategoryRequest' }
+      responses:
+        '200': { description: Category updated }
+    delete:
+      tags: [Categories]
+      summary: Soft-delete category
+      description: "Permission: `material.delete`"
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Category deleted }
+        '409': { $ref: '../common.yaml#/components/responses/Conflict' }
+
+  /categories/{id}/status:
+    patch:
+      tags: [Categories]
+      summary: Update category status
+      description: "Permission: `material.update`"
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StatusRequest' }
+      responses:
+        '200': { description: Status updated }
+
+  /brands:
+    get:
+      tags: [Brands]
+      summary: List brands (paginated)
+      description: "Permission: `material.view`"
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - $ref: '../common.yaml#/components/parameters/PageParam'
+        - $ref: '../common.yaml#/components/parameters/PerPageParam'
+        - $ref: '../common.yaml#/components/parameters/SearchParam'
+        - name: status
+          in: query
+          schema: { type: string, enum: [ACTIVE, INACTIVE] }
+      responses:
+        '200': { description: Paginated brands }
+    post:
+      tags: [Brands]
+      summary: Create brand
+      description: "Permission: `material.create`"
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BrandRequest' }
+      responses:
+        '201': { description: Brand created }
+
+  /brands/lookup:
+    get:
+      tags: [Brands]
+      summary: Lookup active brands
+      description: Open to all authenticated users.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - $ref: '../common.yaml#/components/parameters/PageParam'
+        - $ref: '../common.yaml#/components/parameters/PerPageParam'
+        - $ref: '../common.yaml#/components/parameters/SearchParam'
+      responses:
+        '200': { description: Active brands }
+
+  /brands/{id}:
+    get:
+      tags: [Brands]
+      summary: Get brand by ID
+      description: "Permission: `material.view`"
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Brand detail }
+    put:
+      tags: [Brands]
+      summary: Update brand
+      description: "Permission: `material.update`"
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BrandRequest' }
+      responses:
+        '200': { description: Brand updated }
+    delete:
+      tags: [Brands]
+      summary: Soft-delete brand
+      description: "Permission: `material.delete`"
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Brand deleted }
+
+  /brands/{id}/status:
+    patch:
+      tags: [Brands]
+      summary: Update brand status
+      description: "Permission: `material.update`"
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StatusRequest' }
+      responses:
+        '200': { description: Status updated }
+
+  /products:
+    get:
+      tags: [Products]
+      summary: List parent products (paginated)
+      description: "Permission: `material.view`"
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - $ref: '../common.yaml#/components/parameters/PageParam'
+        - $ref: '../common.yaml#/components/parameters/PerPageParam'
+        - $ref: '../common.yaml#/components/parameters/SearchParam'
+        - name: category_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: brand_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: material_type
+          in: query
+          schema: { type: string, enum: [ROLL, SHEET, INK, CONSUMABLE] }
+        - name: status
+          in: query
+          schema: { type: string, enum: [ACTIVE, INACTIVE] }
+      responses:
+        '200': { description: Paginated parent products }
+    post:
+      tags: [Products]
+      summary: Create parent product (with optional initial variants atomically)
+      description: "Permission: `material.create`"
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateProductRequest' }
+      responses:
+        '201': { description: Product and variants created }
+
+  /products/lookup:
+    get:
+      tags: [Products]
+      summary: Lookup active parent products
+      description: Open to all authenticated users.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - $ref: '../common.yaml#/components/parameters/PageParam'
+        - $ref: '../common.yaml#/components/parameters/PerPageParam'
+        - $ref: '../common.yaml#/components/parameters/SearchParam'
+        - name: material_type
+          in: query
+          schema: { type: string, enum: [ROLL, SHEET, INK, CONSUMABLE] }
+      responses:
+        '200': { description: Active product lookup items }
+
+  /products/{id}:
+    get:
+      tags: [Products]
+      summary: Get parent product detail with all SKU variants
+      description: "Permission: `material.view`"
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Product detail with variants }
+    put:
+      tags: [Products]
+      summary: Update parent product
+      description: "Permission: `material.update`"
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateProductRequest' }
+      responses:
+        '200': { description: Product updated }
+    delete:
+      tags: [Products]
+      summary: Soft-delete parent product
+      description: "Permission: `material.delete`"
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Product deleted }
+
+  /products/{id}/status:
+    patch:
+      tags: [Products]
+      summary: Update parent product status
+      description: "Permission: `material.update`"
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StatusRequest' }
+      responses:
+        '200': { description: Status updated }
+
+  /materials:
+    get:
+      tags: [Materials]
+      summary: List material SKU variants (paginated)
+      description: "Permission: `material.view`"
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - $ref: '../common.yaml#/components/parameters/PageParam'
+        - $ref: '../common.yaml#/components/parameters/PerPageParam'
+        - $ref: '../common.yaml#/components/parameters/SearchParam'
+        - name: product_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: category_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: brand_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: material_type
+          in: query
+          schema: { type: string, enum: [ROLL, SHEET, INK, CONSUMABLE] }
+        - name: status
+          in: query
+          schema: { type: string, enum: [ACTIVE, INACTIVE] }
+      responses:
+        '200': { description: Paginated material SKUs }
+    post:
+      tags: [Materials]
+      summary: Add SKU variant to a parent product
+      description: "Permission: `material.create`"
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateMaterialRequest' }
+      responses:
+        '201': { description: Material SKU created }
+
+  /materials/lookup:
+    get:
+      tags: [Materials]
+      summary: Lookup active material SKUs with base UoM and conversions
+      description: Open to all authenticated users. Designed for PO, SO, and Inventory comboboxes (no supplier cost exposed).
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - $ref: '../common.yaml#/components/parameters/PageParam'
+        - $ref: '../common.yaml#/components/parameters/PerPageParam'
+        - $ref: '../common.yaml#/components/parameters/SearchParam'
+        - name: material_type
+          in: query
+          schema: { type: string, enum: [ROLL, SHEET, INK, CONSUMABLE] }
+      responses:
+        '200': { description: Active material lookup items with UoMs }
+
+  /materials/{id}:
+    get:
+      tags: [Materials]
+      summary: Get material SKU detail
+      description: "Permission: `material.view`"
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Material detail }
+    put:
+      tags: [Materials]
+      summary: Update material SKU (locks base_uom_id after transactions)
+      description: "Permission: `material.update`"
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateMaterialRequest' }
+      responses:
+        '200': { description: Material updated }
+        '409': { $ref: '../common.yaml#/components/responses/Conflict' }
+    delete:
+      tags: [Materials]
+      summary: Soft-delete material SKU
+      description: "Permission: `material.delete`"
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Material deleted }
+
+  /materials/{id}/conversions:
+    put:
+      tags: [Materials]
+      summary: Replace all UoM conversion rules for a material SKU
+      description: "Permission: `material.update`. Single-direction conversion (`1 <uom> = factor * base_uom`)."
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [conversions]
+              properties:
+                conversions:
+                  type: array
+                  items: { $ref: '#/components/schemas/ConversionItem' }
+      responses:
+        '200': { description: Conversions updated }
+
+  /materials/{id}/status:
+    patch:
+      tags: [Materials]
+      summary: Update material SKU status
+      description: "Permission: `material.update`"
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StatusRequest' }
+      responses:
+        '200': { description: Status updated }
+
+components:
+  securitySchemes:
+    BearerAuth:
+      $ref: '../common.yaml#/components/securitySchemes/BearerAuth'
+
+  schemas:
+    StatusRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ACTIVE, INACTIVE]
+
+    CategoryRequest:
+      type: object
+      required: [code, name]
+      properties:
+        parent_id: { type: string, format: uuid, nullable: true }
+        code: { type: string, example: STICKER_VINYL }
+        name: { type: string, example: Sticker Vinyl }
+        description: { type: string, nullable: true }
+
+    CategoryResponse:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        parent_id: { type: string, format: uuid, nullable: true }
+        code: { type: string }
+        name: { type: string }
+        description: { type: string, nullable: true }
+        status: { type: string, enum: [ACTIVE, INACTIVE] }
+
+    BrandRequest:
+      type: object
+      required: [code, name]
+      properties:
+        code: { type: string, example: RITRAMA }
+        name: { type: string, example: Ritrama }
+        description: { type: string, nullable: true }
+
+    MaterialSpecs:
+      type: object
+      properties:
+        width_cm: { type: string, example: '127', nullable: true }
+        length_m: { type: string, example: '50', nullable: true }
+        height_cm: { type: string, nullable: true }
+        thickness_mm: { type: string, nullable: true }
+        gsm: { type: integer, nullable: true }
+        finish: { type: string, example: GLOSSY, nullable: true }
+        volume_ml: { type: integer, nullable: true }
+        weight_gr: { type: integer, nullable: true }
+        color: { type: string, nullable: true }
+        ink_type: { type: string, nullable: true }
+        printhead_type: { type: string, nullable: true }
+
+    ConversionItem:
+      type: object
+      required: [uom_id, conversion_factor]
+      properties:
+        uom_id: { type: string, format: uuid }
+        conversion_factor: { type: string, example: '10' }
+        sell_price: { type: integer, format: int64, nullable: true, example: 11500000 }
+        is_default_purchase: { type: boolean, default: false }
+        is_default_sales: { type: boolean, default: false }
+
+    CreateMaterialVariantInline:
+      type: object
+      required: [sku, variant_name, base_uom_id]
+      properties:
+        sku: { type: string, example: STK-RIT-127G }
+        variant_name: { type: string, example: 127cm x 50m Glossy }
+        base_uom_id: { type: string, format: uuid }
+        base_sell_price: { type: integer, format: int64, example: 1200000 }
+        min_stock: { type: string, example: '5' }
+        specs: { $ref: '#/components/schemas/MaterialSpecs' }
+        conversions:
+          type: array
+          items: { $ref: '#/components/schemas/ConversionItem' }
+
+    CreateProductRequest:
+      type: object
+      required: [name, category_id, material_type]
+      properties:
+        code: { type: string, nullable: true }
+        name: { type: string, example: Sticker Vinyl Ritrama }
+        category_id: { type: string, format: uuid }
+        brand_id: { type: string, format: uuid, nullable: true }
+        material_type: { type: string, enum: [ROLL, SHEET, INK, CONSUMABLE] }
+        description: { type: string, nullable: true }
+        variants:
+          type: array
+          items: { $ref: '#/components/schemas/CreateMaterialVariantInline' }
+
+    UpdateProductRequest:
+      type: object
+      required: [name, category_id, material_type]
+      properties:
+        code: { type: string, nullable: true }
+        name: { type: string }
+        category_id: { type: string, format: uuid }
+        brand_id: { type: string, format: uuid, nullable: true }
+        material_type: { type: string, enum: [ROLL, SHEET, INK, CONSUMABLE] }
+        description: { type: string, nullable: true }
+
+    CreateMaterialRequest:
+      allOf:
+        - type: object
+          required: [product_id]
+          properties:
+            product_id: { type: string, format: uuid }
+        - $ref: '#/components/schemas/CreateMaterialVariantInline'
+
+    UpdateMaterialRequest:
+      type: object
+      required: [sku, variant_name, base_uom_id]
+      properties:
+        sku: { type: string }
+        variant_name: { type: string }
+        base_uom_id: { type: string, format: uuid }
+        base_sell_price: { type: integer, format: int64 }
+        min_stock: { type: string }
+        specs: { $ref: '#/components/schemas/MaterialSpecs' }

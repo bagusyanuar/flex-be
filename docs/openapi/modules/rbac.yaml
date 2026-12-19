@@ -1,0 +1,351 @@
+openapi: 3.0.3
+info:
+  title: Flex Inventory API — RBAC Module
+  version: 1.0.0
+  description: Spatie-style multi-role RBAC, permission checklist registry, and user role assignments.
+
+servers:
+  - url: /api/v1
+
+tags:
+  - name: Permissions
+    description: Backend-defined permission registry
+  - name: Roles
+    description: Dynamic role management & permission checklists
+
+paths:
+  /permissions:
+    get:
+      tags: [Permissions]
+      summary: List all permissions grouped by module
+      description: "Permission: `rbac.view`"
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Grouped permission list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PermissionGroup'
+
+  /roles:
+    get:
+      tags: [Roles]
+      summary: List roles (paginated)
+      description: "Permission: `rbac.view`"
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '../common.yaml#/components/parameters/PageParam'
+        - $ref: '../common.yaml#/components/parameters/PerPageParam'
+        - $ref: '../common.yaml#/components/parameters/SearchParam'
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [ACTIVE, INACTIVE]
+      responses:
+        '200':
+          description: Paginated roles
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/RoleResponse'
+                  meta:
+                    $ref: '../common.yaml#/components/schemas/PaginationMeta'
+
+    post:
+      tags: [Roles]
+      summary: Create a custom role
+      description: "Permission: `rbac.create`"
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRoleRequest'
+      responses:
+        '201':
+          description: Role created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/RoleResponse'
+
+  /roles/lookup:
+    get:
+      tags: [Roles]
+      summary: Lookup active roles for user assignment dropdowns
+      description: Open to all authenticated users.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '../common.yaml#/components/parameters/PageParam'
+        - $ref: '../common.yaml#/components/parameters/PerPageParam'
+        - $ref: '../common.yaml#/components/parameters/SearchParam'
+      responses:
+        '200':
+          description: Active role lookup items
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/RoleLookupResponse'
+                  meta:
+                    $ref: '../common.yaml#/components/schemas/PaginationMeta'
+
+  /roles/{id}:
+    get:
+      tags: [Roles]
+      summary: Get role detail with assigned permissions
+      description: "Permission: `rbac.view`"
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Role detail
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/RoleResponse'
+
+    put:
+      tags: [Roles]
+      summary: Update role metadata
+      description: "Permission: `rbac.update`"
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateRoleRequest'
+      responses:
+        '200':
+          description: Role updated
+
+    delete:
+      tags: [Roles]
+      summary: Soft-delete non-system role
+      description: "Permission: `rbac.delete`. System roles (`is_system = true`) cannot be deleted."
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Role deleted
+
+  /roles/{id}/permissions:
+    put:
+      tags: [Roles]
+      summary: Sync role permission checklist
+      description: "Permission: `rbac.update`. Replaces all permissions for the role and invalidates cache."
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [permission_ids]
+              properties:
+                permission_ids:
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
+      responses:
+        '200':
+          description: Permissions synced
+
+  /users/{id}/roles:
+    put:
+      tags: [Roles]
+      summary: Assign roles to user (multi-role)
+      description: "Permission: `user.update`"
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role_ids]
+              properties:
+                role_ids:
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
+      responses:
+        '200':
+          description: User roles updated
+
+components:
+  securitySchemes:
+    BearerAuth:
+      $ref: '../common.yaml#/components/securitySchemes/BearerAuth'
+
+  schemas:
+    PermissionItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+          example: material.view
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+
+    PermissionGroup:
+      type: object
+      properties:
+        module:
+          type: string
+          example: material
+        permissions:
+          type: array
+          items:
+            $ref: '#/components/schemas/PermissionItem'
+
+    CreateRoleRequest:
+      type: object
+      required: [code, name]
+      properties:
+        code:
+          type: string
+          example: WAREHOUSE_SPV
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        permission_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+
+    UpdateRoleRequest:
+      type: object
+      required: [code, name, status]
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [ACTIVE, INACTIVE]
+
+    RoleResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        is_system:
+          type: boolean
+        status:
+          type: string
+          enum: [ACTIVE, INACTIVE]
+        permissions:
+          type: array
+          items:
+            $ref: '#/components/schemas/PermissionItem'
+
+    RoleLookupResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string

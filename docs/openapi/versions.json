@@ -1,0 +1,30 @@
+{
+  "api_base": "/api/v1",
+  "modules": {
+    "auth": {
+      "label": "01 - Auth",
+      "version": "1.0.0",
+      "spec": "/docs/modules/auth.yaml"
+    },
+    "user": {
+      "label": "02 - Users",
+      "version": "1.0.0",
+      "spec": "/docs/modules/user.yaml"
+    },
+    "rbac": {
+      "label": "03 - RBAC (Roles & Permissions)",
+      "version": "1.0.0",
+      "spec": "/docs/modules/rbac.yaml"
+    },
+    "uom": {
+      "label": "04 - UoM (Units of Measurement)",
+      "version": "1.0.0",
+      "spec": "/docs/modules/uom.yaml"
+    },
+    "material": {
+      "label": "05 - Material (Categories, Brands, Products, SKUs)",
+      "version": "1.0.0",
+      "spec": "/docs/modules/material.yaml"
+    }
+  }
+}

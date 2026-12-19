@@ -39,3 +39,29 @@ func TestSetupApp_HealthAndJWKS(t *testing.T) {
 	assert.Len(t, jwks.Keys, 1)
 	assert.Equal(t, "RS256", jwks.Keys[0].Alg)
 }
+
+func TestSetupApp_OpenAPIDocs(t *testing.T) {
+	cfg := config.Load()
+	app := bootstrap.SetupApp(cfg, nil, zap.NewNop())
+
+	endpoints := []string{
+		"/docs",
+		"/docs/common.yaml",
+		"/docs/versions.json",
+		"/docs/modules/auth.yaml",
+		"/docs/modules/user.yaml",
+		"/docs/modules/rbac.yaml",
+		"/docs/modules/uom.yaml",
+		"/docs/modules/material.yaml",
+	}
+
+	for _, ep := range endpoints {
+		resp, err := app.Test(httptest.NewRequest("GET", ep, nil))
+		assert.NoError(t, err, ep)
+		assert.Equal(t, fiber.StatusOK, resp.StatusCode, ep)
+	}
+
+	resp, err := app.Test(httptest.NewRequest("GET", "/swagger", nil))
+	assert.NoError(t, err)
+	assert.Equal(t, fiber.StatusFound, resp.StatusCode)
+}

@@ -1,0 +1,204 @@
+openapi: 3.0.3
+info:
+  title: Flex Inventory API — Auth Module
+  version: 1.0.0
+  description: Username-based authentication, RS256 JWT access tokens, and HttpOnly refresh token rotation.
+
+servers:
+  - url: /api/v1
+
+tags:
+  - name: Auth
+    description: Authentication & session management
+
+paths:
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Login with username & password
+      description: Issues an RS256 JWT access token in the response body and sets an HttpOnly refresh token cookie.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/AuthSuccessEnvelope'
+        '401':
+          $ref: '../common.yaml#/components/responses/Unauthorized'
+        '422':
+          $ref: '../common.yaml#/components/responses/ValidationError'
+
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Rotate refresh token & issue new access token
+      description: Reads the HttpOnly refresh token cookie, rotates it, and returns a fresh access token.
+      responses:
+        '200':
+          description: Token refreshed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSuccessEnvelope'
+        '401':
+          $ref: '../common.yaml#/components/responses/Unauthorized'
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Logout and revoke refresh token
+      description: Revokes the active refresh token from cookie (if present) and clears the cookie.
+      responses:
+        '200':
+          description: Logged out
+          content:
+            application/json:
+              schema:
+                $ref: '../common.yaml#/components/schemas/EmptySuccessResponse'
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Get current authenticated user profile, roles & permissions
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Authenticated user profile
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/AuthUser'
+        '401':
+          $ref: '../common.yaml#/components/responses/Unauthorized'
+
+  /auth/change-password:
+    patch:
+      tags: [Auth]
+      summary: Change current user password
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+      responses:
+        '200':
+          description: Password changed successfully
+          content:
+            application/json:
+              schema:
+                $ref: '../common.yaml#/components/schemas/EmptySuccessResponse'
+        '401':
+          $ref: '../common.yaml#/components/responses/Unauthorized'
+        '422':
+          $ref: '../common.yaml#/components/responses/ValidationError'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      $ref: '../common.yaml#/components/securitySchemes/BearerAuth'
+
+  schemas:
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          example: administrator
+        password:
+          type: string
+          format: password
+          example: '@Administrator1234'
+
+    ChangePasswordRequest:
+      type: object
+      required: [current_password, new_password]
+      properties:
+        current_password:
+          type: string
+          format: password
+        new_password:
+          type: string
+          format: password
+          minLength: 8
+
+    RoleSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+          example: ADMINISTRATOR
+        name:
+          type: string
+          example: Administrator
+
+    AuthUser:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        username:
+          type: string
+        email:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [ACTIVE, INACTIVE]
+        is_administrator:
+          type: boolean
+        roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoleSummary'
+        permissions:
+          type: array
+          items:
+            type: string
+            example: uom.view
+
+    AuthSuccessEnvelope:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+        data:
+          type: object
+          properties:
+            access_token:
+              type: string
+            token_type:
+              type: string
+              example: Bearer
+            expires_in:
+              type: integer
+              example: 900
+            user:
+              $ref: '#/components/schemas/AuthUser'

@@ -1,0 +1,264 @@
+openapi: 3.0.3
+info:
+  title: Flex Inventory API — UoM Module
+  version: 1.0.0
+  description: Global Unit of Measurement (UoM) dictionary shared across materials and transactions.
+
+servers:
+  - url: /api/v1
+
+tags:
+  - name: UoMs
+    description: Unit of Measurement CRUD & combobox lookup
+
+paths:
+  /uoms:
+    get:
+      tags: [UoMs]
+      summary: List UoMs (paginated)
+      description: "Permission: `uom.view`"
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '../common.yaml#/components/parameters/PageParam'
+        - $ref: '../common.yaml#/components/parameters/PerPageParam'
+        - $ref: '../common.yaml#/components/parameters/SearchParam'
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [ACTIVE, INACTIVE]
+      responses:
+        '200':
+          description: Paginated UoMs
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/UoMResponse'
+                  meta:
+                    $ref: '../common.yaml#/components/schemas/PaginationMeta'
+
+    post:
+      tags: [UoMs]
+      summary: Create a new UoM
+      description: "Permission: `uom.create`"
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UoMRequest'
+      responses:
+        '201':
+          description: UoM created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/UoMResponse'
+        '409':
+          $ref: '../common.yaml#/components/responses/Conflict'
+        '422':
+          $ref: '../common.yaml#/components/responses/ValidationError'
+
+  /uoms/lookup:
+    get:
+      tags: [UoMs]
+      summary: Lookup active UoMs for dropdowns
+      description: Open to all authenticated users. Returns only `ACTIVE` UoMs.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '../common.yaml#/components/parameters/PageParam'
+        - $ref: '../common.yaml#/components/parameters/PerPageParam'
+        - $ref: '../common.yaml#/components/parameters/SearchParam'
+      responses:
+        '200':
+          description: Active UoM lookup items
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/UoMLookupResponse'
+                  meta:
+                    $ref: '../common.yaml#/components/schemas/PaginationMeta'
+
+  /uoms/{id}:
+    get:
+      tags: [UoMs]
+      summary: Get UoM by ID
+      description: "Permission: `uom.view`"
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: UoM detail
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/UoMResponse'
+
+    put:
+      tags: [UoMs]
+      summary: Update UoM
+      description: "Permission: `uom.update`"
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UoMRequest'
+      responses:
+        '200':
+          description: UoM updated
+
+    delete:
+      tags: [UoMs]
+      summary: Soft-delete UoM
+      description: "Permission: `uom.delete`. Rejected with 409 if referenced by active materials or conversions."
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: UoM deleted
+        '409':
+          $ref: '../common.yaml#/components/responses/Conflict'
+
+  /uoms/{id}/status:
+    patch:
+      tags: [UoMs]
+      summary: Activate or deactivate UoM
+      description: "Permission: `uom.update`"
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [ACTIVE, INACTIVE]
+      responses:
+        '200':
+          description: UoM status updated
+
+components:
+  securitySchemes:
+    BearerAuth:
+      $ref: '../common.yaml#/components/securitySchemes/BearerAuth'
+
+  schemas:
+    UoMRequest:
+      type: object
+      required: [code, name]
+      properties:
+        code:
+          type: string
+          maxLength: 30
+          example: ROLL
+        name:
+          type: string
+          maxLength: 100
+          example: Roll
+        description:
+          type: string
+          nullable: true
+        allow_decimal:
+          type: boolean
+          default: false
+
+    UoMResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        allow_decimal:
+          type: boolean
+        status:
+          type: string
+          enum: [ACTIVE, INACTIVE]
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    UoMLookupResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        allow_decimal:
+          type: boolean
