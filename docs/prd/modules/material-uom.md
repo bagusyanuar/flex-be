@@ -16,7 +16,7 @@
 
 ### 1.2. Pola Katalog 2 Lapis (`products` + `materials`)
 1. **`products` (Induk / Grup Barang)**:
-   - Menyimpan atribut bersama untuk sekelompok varian: `name`, `category_id`, `brand_id`, `material_type` (`ROLL`, `SHEET`, `INK_CONSUMABLE`), `description`, dan `status`.
+   - Menyimpan atribut bersama untuk sekelompok varian: `name`, `category_id`, `brand_id`, `material_type` (`ROLL`, `SHEET`, `INK`, `CONSUMABLE`), `description`, dan `status`.
    - Memudahkan pengelompokan di UI master data, konsistensi kategori/merek, dan analitik omzet/stok per produk induk.
 2. **`materials` (Varian / SKU Fisik di Gudang)**:
    - Menyimpan entitas fisik yang memiliki `sku` unik, `variant_name`, `base_uom_id`, `base_sell_price` (`money.Money`), `min_stock` (*reorder point*), dan spesifikasi teknis.
@@ -25,10 +25,11 @@
 
 ### 1.3. Spesifikasi Teknis Relasional (Tanpa JSONB)
 - Untuk menjamin *type-safety* penuh dari PostgreSQL hingga Go/GORM serta menghindari risiko *schema mismatch* di masa depan, spesifikasi teknis disimpan sebagai **kolom eksplisit (nullable)** pada tabel `materials`, bukan JSONB.
-- Validasi kelengkapan atribut dilakukan di layer Usecase berdasarkan `material_type` milik `products`:
-  - **`ROLL`**: `width_cm`, `length_m`, opsional `gsm`, `finish`, `color`.
-  - **`SHEET`**: `width_cm`, `height_cm`, `thickness_mm`, opsional `gsm`, `finish`, `color`.
-  - **`INK_CONSUMABLE`**: `volume_ml` / `weight_gr`, opsional `color`, `ink_type`, `printhead_type`.
+- Validasi kelengkapan atribut dilakukan di layer Usecase berdasarkan `material_type` milik `products` (seluruh kolom spesifikasi bersifat opsional dan divalidasi `> 0` jika diisi agar tetap fleksibel):
+  - **`ROLL`**: `width_cm`, `length_m`, `gsm`, `finish`, `color`.
+  - **`SHEET`**: `width_cm`, `height_cm`, `thickness_mm`, `gsm`, `finish`, `color`.
+  - **`INK`**: `volume_ml`, `color`, `ink_type`, `printhead_type`.
+  - **`CONSUMABLE`**: `weight_gr`, `width_cm`, `length_m`, `color` (sesuai kebutuhan item seperti mata ayam, laminating film, lem, lakban).
 
 ### 1.4. Arsitektur Multi-Satuan (`uom` & `material_uom_conversions`)
 1. **Kamus Satuan Global (`uoms`)**: Master satuan global (`ROLL`, `DUS`, `BOX`, `LEMBAR`, `PACK`, `RIM`, `BOTOL`, `PCS`, dll.).
@@ -79,7 +80,7 @@
 - `name` (string, wajib, misal `"Sticker Vinyl Ritrama"`, `"Tinta Eco-Solvent DX5"`)
 - `category_id` (UUID, FK ke `categories.id`, wajib)
 - `brand_id` (UUID, FK ke `brands.id`, opsional/nullable)
-- `material_type` (enum: `ROLL`, `SHEET`, `INK_CONSUMABLE`, wajib — tidak dapat diubah jika sudah memiliki varian dengan transaksi)
+- `material_type` (enum: `ROLL`, `SHEET`, `INK`, `CONSUMABLE`, wajib — tidak dapat diubah jika sudah memiliki varian dengan transaksi)
 - `description` (text, opsional)
 - `status` (enum: `ACTIVE`, `INACTIVE`, default `ACTIVE`)
 - `created_at`, `updated_at`, `deleted_at`

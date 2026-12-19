@@ -6,7 +6,7 @@ Table products {
   name varchar(200) [not null, note: 'Parent product name (e.g., Sticker Vinyl Ritrama, Tinta Eco-Solvent DX5)']
   category_id uuid [not null, ref: > categories.id, note: 'Material category']
   brand_id uuid [ref: > brands.id, note: 'Optional material brand']
-  material_type varchar(30) [not null, note: 'ROLL | SHEET | INK_CONSUMABLE (locked once variants have transactions)']
+  material_type varchar(30) [not null, note: 'ROLL | SHEET | INK | CONSUMABLE (locked once variants have transactions)']
   description text [note: 'Optional product description']
   status varchar(20) [not null, default: 'ACTIVE', note: 'ACTIVE | INACTIVE']
   created_at timestamptz [not null, default: `now()`]
