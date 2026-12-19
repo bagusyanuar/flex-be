@@ -1,0 +1,13 @@
+// Table: role_permissions (Module: rbac)
+
+Table role_permissions {
+  role_id uuid [not null, ref: > roles.id]
+  permission_id uuid [not null, ref: > permissions.id]
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (role_id, permission_id) [pk]
+  }
+
+  Note: 'Pivot table linking roles to checked permissions.'
+}

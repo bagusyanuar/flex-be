@@ -1,0 +1,14 @@
+// Table: user_roles (Module: rbac)
+
+Table user_roles {
+  user_id uuid [not null, ref: > users.id]
+  role_id uuid [not null, ref: > roles.id]
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (user_id, role_id) [pk]
+    role_id [name: 'idx_user_roles_role_id']
+  }
+
+  Note: 'Multi-role assignment pivot table (Spatie-style: one user can hold multiple roles).'
+}

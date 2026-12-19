@@ -1,0 +1,17 @@
+// Table: permissions (Module: rbac)
+
+Table permissions {
+  id uuid [pk, default: `gen_random_uuid()`, note: 'UUID v4 primary key']
+  code varchar(100) [not null, unique, note: 'Permission key in <module>.<action> format (e.g., purchase.cancel)']
+  module varchar(50) [not null, note: 'Module grouping for UI checklist (e.g., user, rbac, material, purchase, inventory, sales)']
+  name varchar(150) [not null, note: 'Human-readable label for UI checklist (e.g., Batalkan Pembelian)']
+  description text [note: 'Optional detailed explanation of what this permission allows']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    module [name: 'idx_permissions_module']
+  }
+
+  Note: 'Master permission registry seeded/synced by backend code.'
+}

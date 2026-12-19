@@ -44,3 +44,60 @@ Table refresh_tokens {
     expires_at [name: 'idx_refresh_tokens_expires_at']
   }
 }
+
+// ==========================================
+// RBAC (Spatie-Style Multi-Role & Permissions)
+// ==========================================
+
+Table roles {
+  id uuid [pk, default: `gen_random_uuid()`]
+  code varchar(50) [not null]
+  name varchar(100) [not null]
+  description text
+  is_system boolean [not null, default: false]
+  status varchar(20) [not null, default: 'ACTIVE']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+
+  indexes {
+    code [unique, name: 'uq_roles_code_active']
+    status [name: 'idx_roles_status']
+    deleted_at [name: 'idx_roles_deleted_at']
+  }
+}
+
+Table permissions {
+  id uuid [pk, default: `gen_random_uuid()`]
+  code varchar(100) [not null, unique]
+  module varchar(50) [not null]
+  name varchar(150) [not null]
+  description text
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    module [name: 'idx_permissions_module']
+  }
+}
+
+Table role_permissions {
+  role_id uuid [not null, ref: > roles.id]
+  permission_id uuid [not null, ref: > permissions.id]
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (role_id, permission_id) [pk]
+  }
+}
+
+Table user_roles {
+  user_id uuid [not null, ref: > users.id]
+  role_id uuid [not null, ref: > roles.id]
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (user_id, role_id) [pk]
+    role_id [name: 'idx_user_roles_role_id']
+  }
+}

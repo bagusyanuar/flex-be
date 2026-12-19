@@ -1,0 +1,21 @@
+// Table: roles (Module: rbac)
+
+Table roles {
+  id uuid [pk, default: `gen_random_uuid()`, note: 'UUID v4 primary key']
+  code varchar(50) [not null, note: 'Unique role code (e.g., ADMINISTRATOR, WAREHOUSE_SPV)']
+  name varchar(100) [not null, note: 'Human-readable role name']
+  description text [note: 'Optional role description']
+  is_system boolean [not null, default: false, note: 'True for built-in system roles like ADMINISTRATOR (cannot be deleted)']
+  status varchar(20) [not null, default: 'ACTIVE', note: 'ACTIVE | INACTIVE']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz [note: 'Soft delete timestamp']
+
+  indexes {
+    code [unique, name: 'uq_roles_code_active', note: 'PostgreSQL partial unique index: WHERE deleted_at IS NULL']
+    status [name: 'idx_roles_status']
+    deleted_at [name: 'idx_roles_deleted_at']
+  }
+
+  Note: 'Dynamic RBAC roles. Built-in ADMINISTRATOR role bypasses all permission checks.'
+}

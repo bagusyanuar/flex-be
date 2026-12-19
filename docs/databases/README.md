@@ -11,7 +11,12 @@ docs/databases/
 ├── README.md
 ├── schema.dbml                          # Gabungan seluruh tabel Phase 1 (siap import ke dbdiagram.io)
 ├── user/
-│   └── users.dbml                       # Akun pengguna Web Admin (RBAC menyusul di scope RBAC)
+│   └── users.dbml                       # Akun pengguna Web Admin
+├── rbac/
+│   ├── roles.dbml                       # Role dinamis (termasuk sistem ADMINISTRATOR)
+│   ├── permissions.dbml                 # Master registry permission (<module>.<action>)
+│   ├── role_permissions.dbml            # Checklist permission per role
+│   └── user_roles.dbml                  # Multi-role assignment per user
 └── auth/
     └── refresh_tokens.dbml              # Sesi refresh token (HttpOnly cookie, rotasi & revokasi)
 ```
