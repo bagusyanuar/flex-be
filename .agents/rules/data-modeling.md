@@ -52,4 +52,6 @@ Conventions for designing Domain Entities and GORM Persistence Models conforming
 *   **Mappers**: Every model provides bidirectional mapping:
     - `(m *ProductModel) ToDomain() *domain.Product`
     - `FromDomain(p *domain.Product) *ProductModel`
+*   **Quantity & Conversion Precision**: Always use `shopspring/decimal` (`decimal.Decimal`) in Go and `NUMERIC(14,4)` in PostgreSQL for stock quantities, thresholds, and UoM conversion factors (never `float64`). Enforce `allow_decimal` validation in the usecase layer for Phase 1.
+*   **Type-Safe Columns (No JSONB)**: Prefer explicit nullable relational columns over `JSONB` for structured attributes or specifications so PostgreSQL and GORM enforce schema integrity.
 *   **Database Migrations**: Schema changes must be versioned in `migrations/` via `golang-migrate` (see `.agents/skills/db-migration/SKILL.md`). Do NOT use GORM AutoMigrate.
