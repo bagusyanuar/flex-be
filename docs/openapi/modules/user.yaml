@@ -78,7 +78,7 @@ paths:
         '409':
           $ref: '../common.yaml#/components/responses/Conflict'
         '422':
-          $ref: '../common.yaml#/components/responses/ValidationError'
+          $ref: '#/components/responses/ValidationError'
 
   /users/lookup:
     get:
@@ -274,6 +274,26 @@ components:
   securitySchemes:
     BearerAuth:
       $ref: '../common.yaml#/components/securitySchemes/BearerAuth'
+
+  responses:
+    ValidationError:
+      description: Field validation error
+      content:
+        application/json:
+          schema:
+            $ref: '../common.yaml#/components/schemas/ValidationErrorResponse'
+          example:
+            success: false
+            error:
+              code: VALIDATION_ERROR
+              message: validation failed
+              details:
+                name:
+                  - name harus berupa field yang wajib diisi
+                username:
+                  - username harus memiliki panjang minimal 3 karakter
+                password:
+                  - password harus memiliki panjang minimal 8 karakter
 
   schemas:
     CreateUserRequest:

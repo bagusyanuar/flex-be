@@ -361,6 +361,7 @@ paths:
             schema: { $ref: '#/components/schemas/CreateMaterialRequest' }
       responses:
         '201': { description: Material SKU created }
+        '422': { $ref: '#/components/responses/ValidationError' }
 
   /materials/lookup:
     get:
@@ -455,6 +456,26 @@ components:
   securitySchemes:
     BearerAuth:
       $ref: '../common.yaml#/components/securitySchemes/BearerAuth'
+
+  responses:
+    ValidationError:
+      description: Field validation error
+      content:
+        application/json:
+          schema:
+            $ref: '../common.yaml#/components/schemas/ValidationErrorResponse'
+          example:
+            success: false
+            error:
+              code: VALIDATION_ERROR
+              message: validation failed
+              details:
+                sku:
+                  - sku harus berupa field yang wajib diisi
+                variant_name:
+                  - variant_name harus berupa field yang wajib diisi
+                base_uom_id:
+                  - base_uom_id harus berupa UUID v4 yang valid
 
   schemas:
     StatusRequest:

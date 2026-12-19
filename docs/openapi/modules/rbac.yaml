@@ -93,6 +93,8 @@ paths:
                     type: boolean
                   data:
                     $ref: '#/components/schemas/RoleResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
 
   /roles/lookup:
     get:
@@ -148,6 +150,8 @@ paths:
                     type: boolean
                   data:
                     $ref: '#/components/schemas/RoleResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
 
     put:
       tags: [Roles]
@@ -255,6 +259,24 @@ components:
   securitySchemes:
     BearerAuth:
       $ref: '../common.yaml#/components/securitySchemes/BearerAuth'
+
+  responses:
+    ValidationError:
+      description: Field validation error
+      content:
+        application/json:
+          schema:
+            $ref: '../common.yaml#/components/schemas/ValidationErrorResponse'
+          example:
+            success: false
+            error:
+              code: VALIDATION_ERROR
+              message: validation failed
+              details:
+                code:
+                  - code harus berupa field yang wajib diisi
+                name:
+                  - name harus berupa field yang wajib diisi
 
   schemas:
     PermissionItem:

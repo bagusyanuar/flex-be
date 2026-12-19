@@ -59,14 +59,29 @@ components:
       properties:
         code:
           type: string
+          example: INTERNAL_ERROR
+        message:
+          type: string
+          example: an unexpected error occurred
+
+    ValidationErrorDetail:
+      type: object
+      properties:
+        code:
+          type: string
           example: VALIDATION_ERROR
         message:
           type: string
           example: validation failed
-        fields:
+        details:
           type: object
           additionalProperties:
-            type: string
+            type: array
+            items:
+              type: string
+          example:
+            field:
+              - field harus berupa field yang wajib diisi
 
     ErrorResponse:
       type: object
@@ -74,11 +89,17 @@ components:
         success:
           type: boolean
           example: false
-        message:
-          type: string
-          example: request failed
         error:
           $ref: '#/components/schemas/ErrorDetail'
+
+    ValidationErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        error:
+          $ref: '#/components/schemas/ValidationErrorDetail'
 
     EmptySuccessResponse:
       type: object
@@ -126,4 +147,4 @@ components:
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/ErrorResponse'
+            $ref: '#/components/schemas/ValidationErrorResponse'
