@@ -1,123 +1,76 @@
 ---
 name: api-docs-generator
 description: >-
-  Generate and maintain OpenAPI / Swagger documentation for Fiber v3 REST APIs.
-  Use when adding swagger annotations to handlers, generating swagger.json/yaml,
-  or configuring Swagger UI.
+  Generate and maintain modular OpenAPI 3.0 YAML specifications and embedded Swagger UI
+  for Fiber v3 REST APIs. Use when documenting new modules, updating endpoints/DTOs,
+  or configuring interactive API docs.
 ---
 
-# API Documentation Generator (Swagger / OpenAPI)
+# API Documentation Generator (Modular OpenAPI + Embedded Swagger UI)
 
-This skill guides adding Swagger (swaggo) annotations to Fiber v3 handlers, documenting standardized request/response envelopes, and serving interactive API docs via Swagger UI.
+This skill guides maintaining modular OpenAPI 3.0 YAML specifications under `docs/openapi/` and serving an interactive Swagger UI via Go `embed.FS` in Fiber v3 — keeping Go handlers clean and dependency-free.
 
 ---
 
-## 1. General API Annotations (`cmd/api/main.go`)
+## 1. Directory Structure
 
-Add high-level metadata at the entry point of the application:
-
-```go
-// @title           Flex Inventory & POS API
-// @version         1.0
-// @description     F&B ERP & POS Backend built with Go, Fiber v3, and GORM.
-// @termsOfService  http://swagger.io/terms/
-
-// @contact.name    Redneck Engineering
-// @contact.email   dev@flex-inventory.com
-
-// @license.name    Proprietary
-
-// @host            localhost:8080
-// @BasePath        /api/v1
-
-// @securityDefinitions.apikey  BearerAuth
-// @in                          header
-// @name                        Authorization
-// @description                 Type "Bearer" followed by a space and your JWT token.
+```text
+docs/openapi/
+├── embed.go             # //go:embed index.html common.yaml modules/*.yaml
+├── index.html           # Swagger UI (swagger-ui-dist) with per-module dropdown selector
+├── common.yaml          # Shared response envelopes (pkg/response), PaginationMeta, BearerAuth
+└── modules/
+    ├── auth.yaml        # Auth endpoints & DTOs
+    ├── user.yaml        # User management & lookup
+    ├── rbac.yaml        # Roles, permissions, and user role assignments
+    ├── uom.yaml         # UoM dictionary & lookup
+    └── material.yaml    # Categories, brands, products, material SKUs, and conversions
 ```
 
 ---
 
-## 2. Handler Method Annotations
+## 2. Adding Documentation for a New Module
 
-Every Fiber handler function must be decorated with standard annotations matching the standardized `pkg/response` envelope.
+Whenever a new module (e.g., `partner`, `inventory`, `purchase`, `sales`) is implemented:
 
-### 2.1 Standard GET (Paginated List) Example
-```go
-// List godoc
-// @Summary      List users
-// @Description  Get a paginated list of registered users
-// @Tags         users
-// @Accept       json
-// @Produce      json
-// @Security     BearerAuth
-// @Param        page      query     int     false  "Page number (default 1)"   default(1)
-// @Param        per_page  query     int     false  "Items per page (default 20, max 100)" default(20)
-// @Success      200       {object}  response.Response{data=[]usecase.UserResponseDTO,meta=response.PaginationMeta}
-// @Failure      401       {object}  response.Response
-// @Failure      500       {object}  response.Response
-// @Router       /users [get]
-func (h *UserHandler) List(c fiber.Ctx) error {
-    // ...
+### Step 1: Create `docs/openapi/modules/<module>.yaml`
+1. Use OpenAPI `3.0.3` with `servers: [{ url: /api/v1 }]`.
+2. Reference shared components from `../common.yaml`:
+   - Security: `$ref: '../common.yaml#/components/securitySchemes/BearerAuth'`
+   - Pagination: `$ref: '../common.yaml#/components/schemas/PaginationMeta'`
+   - Errors: `$ref: '../common.yaml#/components/responses/Unauthorized'`, `Forbidden`, `NotFound`, `Conflict`, `ValidationError`
+3. Document **every** route in the module's handler:
+   - Include exact query parameters (`page`, `per_page`, `search`, `status`, etc.).
+   - Mark `/lookup` endpoints as authenticated (`BearerAuth`) without admin permission requirements.
+   - Document required RBAC permission codes in the endpoint `description` (e.g., `Permission: material.create`).
+
+### Step 2: Register Module & Version in `docs/openapi/versions.json`
+`docs/openapi/index.html` dynamically reads `/docs/versions.json` to populate the topbar module selector and uses clean `?module=<name>` URLs.
+1. Add the module version entry to `docs/openapi/versions.json`:
+```json
+"<module>": {
+  "label": "06 - Partner (Supplier & Customer)",
+  "version": "1.0.0",
+  "spec": "/docs/modules/<module>.yaml"
 }
 ```
+2. Whenever an existing module's endpoints or DTOs change, bump `info.version` in `modules/<module>.yaml` and `version` in `versions.json` (SemVer: `MINOR` for backward-compatible additions, `MAJOR` for breaking changes).
 
-### 2.2 Standard POST (Creation / Mutation) Example
-```go
-// Create godoc
-// @Summary      Create user
-// @Description  Register a new user account
-// @Tags         users
-// @Accept       json
-// @Produce      json
-// @Param        request  body      delivery.CreateUserRequest  true  "Create User Payload"
-// @Success      201      {object}  response.Response{data=usecase.UserResponseDTO}
-// @Failure      400      {object}  response.Response  "Invalid request body format"
-// @Failure      422      {object}  response.Response  "Validation error with field details"
-// @Failure      409      {object}  response.Response  "Email already in use"
-// @Router       /users [post]
-func (h *UserHandler) Create(c fiber.Ctx) error {
-    // ...
-}
-```
+### Step 3: Verify Embedded Serving
+`docs/openapi/embed.go` automatically embeds `modules/*.yaml`.
+`internal/bootstrap/bootstrap.go` serves:
+- `GET /docs` -> `index.html`
+- `GET /docs/common.yaml` -> `common.yaml`
+- `GET /docs/versions.json` -> `versions.json` (machine-readable per-module version manifest)
+- `GET /docs/modules/:name` -> `modules/<name>`
+- `GET /swagger` & `GET /swagger/*` -> redirect to `/docs`
 
 ---
 
-## 3. Serving Swagger UI in Fiber v3
+## 3. Documentation Checklist
 
-To expose interactive docs, register the Swagger handler in `internal/bootstrap/bootstrap.go`:
-
-```go
-import (
-    _ "github.com/bagusyanuar/flex-be/docs" // generated docs package
-    "github.com/gofiber/swagger"             // swagger middleware for Fiber
-)
-
-// In SetupApp:
-app.Get("/swagger/*", swagger.HandlerDefault)
-```
-
-Interactive documentation is then available at:
-`http://localhost:8080/swagger/index.html`
-
----
-
-## 4. Generating Documentation
-
-```bash
-# Install swag CLI
-go install github.com/swaggo/swag/cmd/swag@latest
-
-# Generate swagger docs into docs/
-swag init -g cmd/api/main.go -o docs --parseDependency --parseInternal
-```
-
----
-
-## 5. Documentation Checklist
-
-- [ ] Does every endpoint specify `@Summary`, `@Tags`, and `@Router`?
-- [ ] Are path parameters declared in both `@Router` (e.g. `/users/{id}`) and `@Param id path string true "User ID"`?
-- [ ] Do response definitions match the `pkg/response` structure (`data`, `meta`, `error`)?
-- [ ] Are protected endpoints marked with `@Security BearerAuth`?
-- [ ] Has `swag init` been rerun after updating annotations or DTO structs?
+- [ ] Does every endpoint match the exact Fiber route, HTTP method, and DTO field names?
+- [ ] Are monetary fields documented as `integer` (`int64` minor units, e.g., IDR)?
+- [ ] Are `Decimal` quantities (`conversion_factor`, `min_stock`, `qty`) documented as `string` (decimal string)?
+- [ ] Are `/lookup` endpoints documented with their minimal safe projections?
+- [ ] Is the new module added to `urls` in `docs/openapi/index.html`?
