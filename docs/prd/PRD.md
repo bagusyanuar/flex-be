@@ -108,13 +108,15 @@ Fitur-fitur berikut sengaja ditunda ke Fase 2 agar Fase 1 cepat stabil dan digun
 
 Setiap modul pada Fase 1 akan memiliki dokumen PRD detail di `docs/prd/modules/` yang mencakup *user stories*, aturan bisnis, skema alur status, dan *acceptance criteria*:
 
-| Urutan | Modul | Lokasi Dokumen (Akan Dibuat) | Fokus Utama |
-| :---: | :--- | :--- | :--- |
-| 1 | `auth` & `user` | [auth-user.md](modules/auth-user.md) | Autentikasi JWT (`username` + `HttpOnly` cookie), Manajemen User, Reset Password & Lookup |
-| 1b | `rbac` | [rbac.md](modules/rbac.md) | Multi-Role (`user_roles`), Permission Checklist (`role_permissions`), & Bypass `ADMINISTRATOR` |
-| 2 | `uom` & `material` | [material-uom.md](modules/material-uom.md) | Kategori, Brand, Spesifikasi Bahan Printing, UoM & Konversi |
-| 3 | `supplier` | [supplier.md](modules/supplier.md) | Data Master Supplier (Minimalis) |
-| 3b | `customer` | [customer.md](modules/customer.md) | Data Master Customer B2B (Minimalis) |
-| 4 | `inventory` | `docs/prd/modules/inventory.md` | Stock Ledger, On-Hand/Reserved, Adjustment, Opname |
-| 5 | `purchase` | `docs/prd/modules/purchase.md` | Purchase Order (PO) & Goods Receipt Note (GRN) |
-| 6 | `sales` | `docs/prd/modules/sales.md` | Sales Order (SO), Surat Jalan (DO), & Invoice B2B |
+| Urutan | Modul | Lokasi Dokumen | Status | Fokus Utama |
+| :---: | :--- | :--- | :---: | :--- |
+| 1 | `auth` & `user` | [auth-user.md](modules/auth-user.md) | Selesai | Autentikasi JWT (`username` + `HttpOnly` cookie), Manajemen User, Reset Password & Lookup |
+| 1b | `rbac` | [rbac.md](modules/rbac.md) | Selesai | Multi-Role (`user_roles`), Permission Checklist (`role_permissions`), & Bypass `ADMINISTRATOR` |
+| 2 | `uom` & `material` | [material-uom.md](modules/material-uom.md) | Selesai | Kategori, Brand, Spesifikasi Bahan Printing, UoM & Konversi |
+| 3 | `supplier` | [supplier.md](modules/supplier.md) | Selesai | Data Master Supplier (Minimalis) |
+| 3b | `customer` | [customer.md](modules/customer.md) | Selesai | Data Master Customer B2B (Minimalis) |
+| 4 | `inventory` | `docs/prd/modules/inventory.md` | **Berikutnya** | Stock Ledger, On-Hand/Reserved, Adjustment, Opname |
+| 5 | `purchase` | `docs/prd/modules/purchase.md` | Belum Dimulai | Purchase Order (PO) & Goods Receipt Note (GRN) |
+| 6 | `sales` | `docs/prd/modules/sales.md` | Belum Dimulai | Sales Order (SO), Surat Jalan (DO), & Invoice B2B |
+
+> **Catatan Progres Tambahan:** Dokumentasi API interaktif (**Modular OpenAPI + Embedded Swagger UI** di `/docs` & `/docs/versions.json`) sudah aktif untuk seluruh modul yang selesai (`auth`, `user`, `rbac`, `uom`, `material`, `supplier`, `customer`).
