@@ -19,6 +19,9 @@ import (
 	rbacdelivery "github.com/bagusyanuar/flex-be/internal/modules/rbac/delivery"
 	rbacinfra "github.com/bagusyanuar/flex-be/internal/modules/rbac/infrastructure"
 	rbacusecase "github.com/bagusyanuar/flex-be/internal/modules/rbac/usecase"
+	uomdelivery "github.com/bagusyanuar/flex-be/internal/modules/uom/delivery"
+	uominfra "github.com/bagusyanuar/flex-be/internal/modules/uom/infrastructure"
+	uomusecase "github.com/bagusyanuar/flex-be/internal/modules/uom/usecase"
 	userdelivery "github.com/bagusyanuar/flex-be/internal/modules/user/delivery"
 	userinfra "github.com/bagusyanuar/flex-be/internal/modules/user/infrastructure"
 	userusecase "github.com/bagusyanuar/flex-be/internal/modules/user/usecase"
@@ -100,6 +103,7 @@ func SetupApp(cfg *config.Config, db *gorm.DB, log *zap.Logger) *fiber.App {
 	roleRepo := rbacinfra.NewRoleRepository(db)
 	permRepo := rbacinfra.NewPermissionRepository(db)
 	userRoleRepo := rbacinfra.NewUserRoleRepository(db)
+	uomRepo := uominfra.NewUoMRepository(db)
 
 	// Shared services
 	rateLimiter := limiter.NewMemoryRateLimiter()
@@ -108,6 +112,7 @@ func SetupApp(cfg *config.Config, db *gorm.DB, log *zap.Logger) *fiber.App {
 	// Usecases
 	rbacUC := rbacusecase.NewRBACUsecase(roleRepo, permRepo, userRoleRepo, userRepo, permCache, log)
 	userUC := userusecase.NewUserUsecase(userRepo, refreshRepo, log)
+	uomUC := uomusecase.NewUoMUsecase(uomRepo, log)
 	authUC := authusecase.NewAuthUsecase(userRepo, refreshRepo, jwtManager, rateLimiter, authusecase.AuthConfig{
 		AccessExpiration:  cfg.JWTExpiration,
 		RefreshExpiration: cfg.JWTRefreshExpiration,
@@ -121,6 +126,7 @@ func SetupApp(cfg *config.Config, db *gorm.DB, log *zap.Logger) *fiber.App {
 	authdelivery.NewAuthHandler(api, authUC, jwtManager, cfg.RefreshTokenCookieName, isProd)
 	userdelivery.NewUserHandler(api, userUC, jwtManager, rbacUC)
 	rbacdelivery.NewRBACHandler(api, rbacUC, jwtManager)
+	uomdelivery.NewUoMHandler(api, uomUC, jwtManager, rbacUC)
 
 	return app
 }
