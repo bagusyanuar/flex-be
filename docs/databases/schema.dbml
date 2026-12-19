@@ -101,3 +101,139 @@ Table user_roles {
     role_id [name: 'idx_user_roles_role_id']
   }
 }
+
+// ==========================================
+// UOM & MATERIAL (2-Layer: Products + Variants)
+// ==========================================
+
+Table uoms {
+  id uuid [pk, default: `gen_random_uuid()`]
+  code varchar(30) [not null]
+  name varchar(100) [not null]
+  description text
+  allow_decimal boolean [not null, default: false]
+  status varchar(20) [not null, default: 'ACTIVE']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+
+  indexes {
+    code [unique, name: 'uq_uoms_code_active']
+    status [name: 'idx_uoms_status']
+    deleted_at [name: 'idx_uoms_deleted_at']
+  }
+}
+
+Table categories {
+  id uuid [pk, default: `gen_random_uuid()`]
+  parent_id uuid [ref: > categories.id]
+  code varchar(50) [not null]
+  name varchar(150) [not null]
+  description text
+  status varchar(20) [not null, default: 'ACTIVE']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+
+  indexes {
+    code [unique, name: 'uq_categories_code_active']
+    parent_id [name: 'idx_categories_parent_id']
+    status [name: 'idx_categories_status']
+    deleted_at [name: 'idx_categories_deleted_at']
+  }
+}
+
+Table brands {
+  id uuid [pk, default: `gen_random_uuid()`]
+  code varchar(50) [not null]
+  name varchar(150) [not null]
+  description text
+  status varchar(20) [not null, default: 'ACTIVE']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+
+  indexes {
+    code [unique, name: 'uq_brands_code_active']
+    status [name: 'idx_brands_status']
+    deleted_at [name: 'idx_brands_deleted_at']
+  }
+}
+
+Table products {
+  id uuid [pk, default: `gen_random_uuid()`]
+  code varchar(50)
+  name varchar(200) [not null]
+  category_id uuid [not null, ref: > categories.id]
+  brand_id uuid [ref: > brands.id]
+  material_type varchar(30) [not null]
+  description text
+  status varchar(20) [not null, default: 'ACTIVE']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+
+  indexes {
+    code [unique, name: 'uq_products_code_active']
+    category_id [name: 'idx_products_category_id']
+    brand_id [name: 'idx_products_brand_id']
+    material_type [name: 'idx_products_material_type']
+    status [name: 'idx_products_status']
+    deleted_at [name: 'idx_products_deleted_at']
+  }
+}
+
+Table materials {
+  id uuid [pk, default: `gen_random_uuid()`]
+  product_id uuid [not null, ref: > products.id]
+  sku varchar(80) [not null]
+  variant_name varchar(200) [not null]
+  base_uom_id uuid [not null, ref: > uoms.id]
+  base_sell_price bigint [not null, default: 0]
+  currency varchar(3) [not null, default: 'IDR']
+  min_stock numeric(14,4) [not null, default: 0]
+  width_cm numeric(10,2)
+  length_m numeric(10,2)
+  height_cm numeric(10,2)
+  thickness_mm numeric(10,2)
+  gsm integer
+  finish varchar(50)
+  volume_ml integer
+  weight_gr integer
+  color varchar(50)
+  ink_type varchar(50)
+  printhead_type varchar(50)
+  status varchar(20) [not null, default: 'ACTIVE']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+
+  indexes {
+    sku [unique, name: 'uq_materials_sku_active']
+    product_id [name: 'idx_materials_product_id']
+    base_uom_id [name: 'idx_materials_base_uom_id']
+    status [name: 'idx_materials_status']
+    deleted_at [name: 'idx_materials_deleted_at']
+  }
+}
+
+Table material_uom_conversions {
+  id uuid [pk, default: `gen_random_uuid()`]
+  material_id uuid [not null, ref: > materials.id]
+  uom_id uuid [not null, ref: > uoms.id]
+  conversion_factor numeric(14,4) [not null]
+  sell_price bigint
+  currency varchar(3) [not null, default: 'IDR']
+  is_default_purchase boolean [not null, default: false]
+  is_default_sales boolean [not null, default: false]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+
+  indexes {
+    (material_id, uom_id) [unique, name: 'uq_material_uom_conversions_active']
+    material_id [name: 'idx_material_uom_conversions_material_id']
+    uom_id [name: 'idx_material_uom_conversions_uom_id']
+    deleted_at [name: 'idx_material_uom_conversions_deleted_at']
+  }
+}

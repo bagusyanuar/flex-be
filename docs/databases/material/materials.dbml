@@ -1,0 +1,40 @@
+// Table: materials (Module: material)
+
+Table materials {
+  id uuid [pk, default: `gen_random_uuid()`, note: 'UUID v4 primary key']
+  product_id uuid [not null, ref: > products.id, note: 'Parent product ID']
+  sku varchar(80) [not null, note: 'Unique uppercase SKU for active records']
+  variant_name varchar(200) [not null, note: 'Variant descriptor (e.g., 127cm x 50m Glossy, Cyan 1L)']
+  base_uom_id uuid [not null, ref: > uoms.id, note: 'Smallest warehouse stock-keeping UoM (locked once material has stock/transactions)']
+  base_sell_price bigint [not null, default: 0, note: 'Standard reference sell price in minor currency units (pkg/money)']
+  currency varchar(3) [not null, default: 'IDR', note: 'ISO 4217 currency code']
+  min_stock numeric(14,4) [not null, default: 0, note: 'Reorder point threshold in base_uom']
+
+  // Explicit type-safe technical specifications (validated in usecase by product.material_type)
+  width_cm numeric(10,2) [note: 'ROLL & SHEET: width in centimeters']
+  length_m numeric(10,2) [note: 'ROLL: length per roll in meters']
+  height_cm numeric(10,2) [note: 'SHEET: height/length of sheet in centimeters']
+  thickness_mm numeric(10,2) [note: 'SHEET: board/sheet thickness in millimeters']
+  gsm integer [note: 'ROLL & SHEET: paper/media weight in grams per square meter']
+  finish varchar(50) [note: 'ROLL & SHEET: GLOSSY | MATTE | BACKLIT | FRONTLIT | CLEAR']
+  volume_ml integer [note: 'INK_CONSUMABLE: liquid volume in milliliters']
+  weight_gr integer [note: 'INK_CONSUMABLE: net weight in grams']
+  color varchar(50) [note: 'INK_CONSUMABLE / Media: e.g., CYAN, MAGENTA, YELLOW, BLACK, WHITE']
+  ink_type varchar(50) [note: 'INK_CONSUMABLE: e.g., ECO_SOLVENT, UV, DTF, SUBLIMATION, SOLVENT']
+  printhead_type varchar(50) [note: 'INK_CONSUMABLE: e.g., DX5, I3200, XP600']
+
+  status varchar(20) [not null, default: 'ACTIVE', note: 'ACTIVE | INACTIVE']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz [note: 'Soft delete timestamp']
+
+  indexes {
+    sku [unique, name: 'uq_materials_sku_active', note: 'PostgreSQL partial unique index: WHERE deleted_at IS NULL']
+    product_id [name: 'idx_materials_product_id']
+    base_uom_id [name: 'idx_materials_base_uom_id']
+    status [name: 'idx_materials_status']
+    deleted_at [name: 'idx_materials_deleted_at']
+  }
+
+  Note: 'Physical SKU variants (Layer 2). Referenced by inventory, purchase, and sales modules.'
+}

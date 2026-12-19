@@ -1,0 +1,24 @@
+// Table: material_uom_conversions (Module: material)
+
+Table material_uom_conversions {
+  id uuid [pk, default: `gen_random_uuid()`, note: 'UUID v4 primary key']
+  material_id uuid [not null, ref: > materials.id, note: 'Target material SKU']
+  uom_id uuid [not null, ref: > uoms.id, note: 'Alternative UoM (must differ from material.base_uom_id)']
+  conversion_factor numeric(14,4) [not null, note: '1 <uom> = conversion_factor * <base_uom> (must be > 0)']
+  sell_price bigint [note: 'Optional override sell price for this UoM in minor currency units (pkg/money)']
+  currency varchar(3) [not null, default: 'IDR', note: 'ISO 4217 currency code']
+  is_default_purchase boolean [not null, default: false, note: 'Default UoM pre-selected in Purchase Orders (max 1 per material)']
+  is_default_sales boolean [not null, default: false, note: 'Default UoM pre-selected in Sales Orders (max 1 per material)']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz [note: 'Soft delete timestamp']
+
+  indexes {
+    (material_id, uom_id) [unique, name: 'uq_material_uom_conversions_active', note: 'PostgreSQL partial unique index: WHERE deleted_at IS NULL']
+    material_id [name: 'idx_material_uom_conversions_material_id']
+    uom_id [name: 'idx_material_uom_conversions_uom_id']
+    deleted_at [name: 'idx_material_uom_conversions_deleted_at']
+  }
+
+  Note: 'Single-direction UoM conversion rules per material. Transactions snapshot conversion_factor at execution time.'
+}

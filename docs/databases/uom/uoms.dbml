@@ -1,0 +1,21 @@
+// Table: uoms (Module: uom)
+
+Table uoms {
+  id uuid [pk, default: `gen_random_uuid()`, note: 'UUID v4 primary key']
+  code varchar(30) [not null, note: 'Unique uppercase UoM code (e.g., ROLL, DUS, BOX, LBR, PACK, BTL, PCS)']
+  name varchar(100) [not null, note: 'Human-readable UoM name']
+  description text [note: 'Optional UoM description']
+  allow_decimal boolean [not null, default: false, note: 'Controls whether fractional quantities are allowed (false in Phase 1)']
+  status varchar(20) [not null, default: 'ACTIVE', note: 'ACTIVE | INACTIVE']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz [note: 'Soft delete timestamp']
+
+  indexes {
+    code [unique, name: 'uq_uoms_code_active', note: 'PostgreSQL partial unique index: WHERE deleted_at IS NULL']
+    status [name: 'idx_uoms_status']
+    deleted_at [name: 'idx_uoms_deleted_at']
+  }
+
+  Note: 'Global Unit of Measurement (UoM) dictionary shared across materials and transactions.'
+}

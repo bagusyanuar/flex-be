@@ -1,0 +1,22 @@
+// Table: categories (Module: material)
+
+Table categories {
+  id uuid [pk, default: `gen_random_uuid()`, note: 'UUID v4 primary key']
+  parent_id uuid [ref: > categories.id, note: 'Optional parent category ID for hierarchical grouping']
+  code varchar(50) [not null, note: 'Unique uppercase category code']
+  name varchar(150) [not null, note: 'Category name (e.g., Media Roll, Sticker Vinyl)']
+  description text [note: 'Optional category description']
+  status varchar(20) [not null, default: 'ACTIVE', note: 'ACTIVE | INACTIVE']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz [note: 'Soft delete timestamp']
+
+  indexes {
+    code [unique, name: 'uq_categories_code_active', note: 'PostgreSQL partial unique index: WHERE deleted_at IS NULL']
+    parent_id [name: 'idx_categories_parent_id']
+    status [name: 'idx_categories_status']
+    deleted_at [name: 'idx_categories_deleted_at']
+  }
+
+  Note: 'Hierarchical material categories for digital printing supplies.'
+}

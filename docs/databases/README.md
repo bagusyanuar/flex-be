@@ -19,6 +19,14 @@ docs/databases/
 │   └── user_roles.dbml                  # Multi-role assignment per user
 └── auth/
     └── refresh_tokens.dbml              # Sesi refresh token (HttpOnly cookie, rotasi & revokasi)
+├── uom/
+│   └── uoms.dbml                        # Kamus satuan global (ROLL, DUS, LEMBAR, BOTOL, dll.)
+└── material/
+    ├── categories.dbml                  # Kategori hierarkis bahan digital printing
+    ├── brands.dbml                      # Master merek/brand bahan
+    ├── products.dbml                    # Produk induk (Layer 1)
+    ├── materials.dbml                   # Varian SKU fisik & spesifikasi teknis (Layer 2)
+    └── material_uom_conversions.dbml    # Aturan konversi multi-satuan per varian material
 ```
 
 ---

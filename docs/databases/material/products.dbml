@@ -1,0 +1,26 @@
+// Table: products (Module: material)
+
+Table products {
+  id uuid [pk, default: `gen_random_uuid()`, note: 'UUID v4 primary key']
+  code varchar(50) [note: 'Optional unique product code for active records']
+  name varchar(200) [not null, note: 'Parent product name (e.g., Sticker Vinyl Ritrama, Tinta Eco-Solvent DX5)']
+  category_id uuid [not null, ref: > categories.id, note: 'Material category']
+  brand_id uuid [ref: > brands.id, note: 'Optional material brand']
+  material_type varchar(30) [not null, note: 'ROLL | SHEET | INK_CONSUMABLE (locked once variants have transactions)']
+  description text [note: 'Optional product description']
+  status varchar(20) [not null, default: 'ACTIVE', note: 'ACTIVE | INACTIVE']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz [note: 'Soft delete timestamp']
+
+  indexes {
+    code [unique, name: 'uq_products_code_active', note: 'PostgreSQL partial unique index: WHERE code IS NOT NULL AND deleted_at IS NULL']
+    category_id [name: 'idx_products_category_id']
+    brand_id [name: 'idx_products_brand_id']
+    material_type [name: 'idx_products_material_type']
+    status [name: 'idx_products_status']
+    deleted_at [name: 'idx_products_deleted_at']
+  }
+
+  Note: 'Parent product grouping for material variants (Layer 1 of 2-layer catalog).'
+}

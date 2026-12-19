@@ -1,0 +1,20 @@
+// Table: brands (Module: material)
+
+Table brands {
+  id uuid [pk, default: `gen_random_uuid()`, note: 'UUID v4 primary key']
+  code varchar(50) [not null, note: 'Unique uppercase brand code']
+  name varchar(150) [not null, note: 'Brand name (e.g., Ritrama, Oracal, China)']
+  description text [note: 'Optional brand description']
+  status varchar(20) [not null, default: 'ACTIVE', note: 'ACTIVE | INACTIVE']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz [note: 'Soft delete timestamp']
+
+  indexes {
+    code [unique, name: 'uq_brands_code_active', note: 'PostgreSQL partial unique index: WHERE deleted_at IS NULL']
+    status [name: 'idx_brands_status']
+    deleted_at [name: 'idx_brands_deleted_at']
+  }
+
+  Note: 'Master brands/manufacturers for digital printing materials.'
+}
