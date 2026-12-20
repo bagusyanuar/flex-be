@@ -397,7 +397,8 @@ Table stock_opname_items {
 Table purchases {
   id uuid [pk, default: `gen_random_uuid()`]
   purchase_number varchar(60) [not null]
-  supplier_id uuid [not null, ref: > suppliers.id]
+  supplier_id uuid [ref: > suppliers.id]
+  supplier_name varchar(150) [not null]
   supplier_invoice_number varchar(100)
   purchase_date date [not null]
   due_date date

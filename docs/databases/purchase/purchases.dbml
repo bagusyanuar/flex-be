@@ -3,7 +3,8 @@
 Table purchases {
   id uuid [pk, default: `gen_random_uuid()`, note: 'UUID v4 primary key']
   purchase_number varchar(60) [not null, note: 'Unique sequential document number (e.g., PUR-202612-0001)']
-  supplier_id uuid [not null, ref: > suppliers.id, note: 'Supplier reference']
+  supplier_id uuid [ref: > suppliers.id, note: 'Optional registered supplier reference (null for free-text supplier)']
+  supplier_name varchar(150) [not null, note: 'Snapshot of registered supplier name or free-text supplier name']
   supplier_invoice_number varchar(100) [note: 'Optional supplier bill/invoice number']
   purchase_date date [not null, note: 'Transaction date']
   due_date date [note: 'Optional payment due date for credit purchases']

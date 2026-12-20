@@ -264,9 +264,11 @@ components:
 
     PurchaseRequest:
       type: object
-      required: [supplier_id, purchase_date, items]
+      required: [purchase_date, items]
+      description: Either `supplier_id` or `supplier_name` must be provided.
       properties:
-        supplier_id: { type: string, format: uuid }
+        supplier_id: { type: string, format: uuid, nullable: true }
+        supplier_name: { type: string, maxLength: 150, nullable: true, example: Toko Lakban Jaya }
         supplier_invoice_number: { type: string, maxLength: 100, nullable: true, example: INV-SUP-0012 }
         purchase_date: { type: string, format: date, example: '2026-12-20' }
         due_date: { type: string, format: date, nullable: true, example: '2027-01-19' }
@@ -280,9 +282,11 @@ components:
 
     UpdatePurchaseRequest:
       type: object
-      required: [supplier_id, purchase_date, items]
+      required: [purchase_date, items]
+      description: Either `supplier_id` or `supplier_name` must be provided.
       properties:
-        supplier_id: { type: string, format: uuid }
+        supplier_id: { type: string, format: uuid, nullable: true }
+        supplier_name: { type: string, maxLength: 150, nullable: true }
         supplier_invoice_number: { type: string, maxLength: 100, nullable: true }
         purchase_date: { type: string, format: date }
         due_date: { type: string, format: date, nullable: true }
@@ -313,7 +317,7 @@ components:
       properties:
         id: { type: string, format: uuid }
         purchase_number: { type: string, example: PUR-202612-0001 }
-        supplier_id: { type: string, format: uuid }
+        supplier_id: { type: string, format: uuid, nullable: true }
         supplier_name: { type: string, example: PT Sumber Media Digital }
         supplier_invoice_number: { type: string, nullable: true }
         purchase_date: { type: string, format: date }
