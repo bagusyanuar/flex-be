@@ -95,7 +95,7 @@ func (r *materialRepository) HasByProductID(ctx context.Context, productID strin
 	return count > 0, nil
 }
 
-func (r *materialRepository) List(ctx context.Context, filter domain.MaterialFilter, params response.PaginationParams) ([]*domain.Material, int64, error) {
+func (r *materialRepository) buildListQuery(ctx context.Context, filter domain.MaterialFilter) *gorm.DB {
 	query := r.getDB(ctx).Model(&MaterialModel{}).
 		Joins("JOIN products ON products.id = materials.product_id AND products.deleted_at IS NULL")
 
@@ -118,6 +118,11 @@ func (r *materialRepository) List(ctx context.Context, filter domain.MaterialFil
 	if filter.Status != nil {
 		query = query.Scopes(gormscope.FilterExact("materials.status", filter.Status))
 	}
+	return query
+}
+
+func (r *materialRepository) List(ctx context.Context, filter domain.MaterialFilter, params response.PaginationParams) ([]*domain.Material, int64, error) {
+	query := r.buildListQuery(ctx, filter)
 
 	var total int64
 	if err := query.Count(&total).Error; err != nil {
@@ -139,6 +144,16 @@ func (r *materialRepository) List(ctx context.Context, filter domain.MaterialFil
 		items[i] = models[i].ToDomain()
 	}
 	return items, total, nil
+}
+
+func (r *materialRepository) SearchIDs(ctx context.Context, filter domain.MaterialFilter) ([]string, error) {
+	var ids []string
+	err := r.buildListQuery(ctx, filter).
+		Pluck("materials.id", &ids).Error
+	if err != nil {
+		return nil, err
+	}
+	return ids, nil
 }
 
 func (r *materialRepository) GetLookup(ctx context.Context, filter domain.MaterialLookupFilter, params response.PaginationParams) ([]*domain.Material, int64, error) {

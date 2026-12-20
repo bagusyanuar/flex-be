@@ -137,6 +137,10 @@ func (m *mockMaterialRepo) List(_ context.Context, _ domain.MaterialFilter, _ re
 	return nil, 0, nil
 }
 
+func (m *mockMaterialRepo) SearchIDs(_ context.Context, _ domain.MaterialFilter) ([]string, error) {
+	return nil, nil
+}
+
 func (m *mockMaterialRepo) GetLookup(_ context.Context, _ domain.MaterialLookupFilter, _ response.PaginationParams) ([]*domain.Material, int64, error) {
 	return nil, 0, nil
 }

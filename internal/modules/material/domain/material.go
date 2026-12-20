@@ -138,6 +138,7 @@ type MaterialRepository interface {
 	GetByProductID(ctx context.Context, productID string) ([]*Material, error)
 	HasByProductID(ctx context.Context, productID string) (bool, error)
 	List(ctx context.Context, filter MaterialFilter, params response.PaginationParams) ([]*Material, int64, error)
+	SearchIDs(ctx context.Context, filter MaterialFilter) ([]string, error)
 	GetLookup(ctx context.Context, filter MaterialLookupFilter, params response.PaginationParams) ([]*Material, int64, error)
 	Create(ctx context.Context, material *Material) error
 	Update(ctx context.Context, material *Material) error
