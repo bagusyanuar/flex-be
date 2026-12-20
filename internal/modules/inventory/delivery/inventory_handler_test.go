@@ -42,6 +42,9 @@ func (r *stubStockRepo) UpdateQty(_ context.Context, _ *domain.Stock) error { re
 func (r *stubStockRepo) List(_ context.Context, _ []string, _ bool, _ response.PaginationParams) ([]*domain.Stock, int64, error) {
 	return []*domain.Stock{}, 0, nil
 }
+func (r *stubStockRepo) ListBalances(_ context.Context, _ []string) ([]*domain.Stock, error) {
+	return []*domain.Stock{}, nil
+}
 
 type stubLedgerRepo struct{}
 
@@ -111,6 +114,9 @@ func (r *stubMatReader) GetProductsByIDs(_ context.Context, _ []string) ([]*doma
 	return []*domain.ProductSummary{}, nil
 }
 func (r *stubMatReader) GetConversionsByMaterialID(_ context.Context, _ string) ([]*domain.ConversionSummary, error) {
+	return []*domain.ConversionSummary{}, nil
+}
+func (r *stubMatReader) GetConversionsByMaterialIDs(_ context.Context, _ []string) ([]*domain.ConversionSummary, error) {
 	return []*domain.ConversionSummary{}, nil
 }
 

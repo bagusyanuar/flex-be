@@ -143,6 +143,7 @@ type StockRepository interface {
 	GetOrCreateForUpdate(ctx context.Context, materialID string) (*Stock, error)
 	UpdateQty(ctx context.Context, stock *Stock) error
 	List(ctx context.Context, materialIDs []string, lowStockOnly bool, params response.PaginationParams) ([]*Stock, int64, error)
+	ListBalances(ctx context.Context, materialIDs []string) ([]*Stock, error)
 }
 
 // StockLedgerRepository defines persistence operations for immutable StockLedger entries.
@@ -182,6 +183,7 @@ type UoMSummary struct {
 
 // ConversionSummary holds minimal UoM conversion metadata needed by inventory.
 type ConversionSummary struct {
+	MaterialID       string
 	UoMID            string
 	ConversionFactor decimal.Decimal
 }
@@ -193,6 +195,7 @@ type MaterialReader interface {
 	SearchMaterialIDs(ctx context.Context, search string, categoryID, brandID *string) ([]string, error)
 	GetProductsByIDs(ctx context.Context, ids []string) ([]*ProductSummary, error)
 	GetConversionsByMaterialID(ctx context.Context, materialID string) ([]*ConversionSummary, error)
+	GetConversionsByMaterialIDs(ctx context.Context, materialIDs []string) ([]*ConversionSummary, error)
 }
 
 // UoMReader reads minimal UoM metadata from the uom module.

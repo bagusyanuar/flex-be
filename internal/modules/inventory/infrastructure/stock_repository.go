@@ -110,6 +110,27 @@ func (r *stockRepository) List(ctx context.Context, materialIDs []string, _ bool
 	return items, total, nil
 }
 
+func (r *stockRepository) ListBalances(ctx context.Context, materialIDs []string) ([]*domain.Stock, error) {
+	query := r.getDB(ctx).Model(&StockModel{}).Select("id", "material_id", "qty_on_hand", "updated_at")
+	if materialIDs != nil {
+		if len(materialIDs) == 0 {
+			return []*domain.Stock{}, nil
+		}
+		query = query.Where("material_id IN ?", materialIDs)
+	}
+
+	var models []StockModel
+	if err := query.Order("updated_at DESC").Find(&models).Error; err != nil {
+		return nil, err
+	}
+
+	items := make([]*domain.Stock, len(models))
+	for i := range models {
+		items[i] = models[i].ToDomain()
+	}
+	return items, nil
+}
+
 type stockLedgerRepository struct {
 	db *gorm.DB
 }

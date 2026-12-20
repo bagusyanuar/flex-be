@@ -96,7 +96,7 @@ func (r *stockOpnameRepository) Create(ctx context.Context, opname *domain.Stock
 		for i, item := range items {
 			itemModels[i] = *FromStockOpnameItemDomain(item)
 		}
-		if err := db.Create(&itemModels).Error; err != nil {
+		if err := db.CreateInBatches(&itemModels, 100).Error; err != nil {
 			return err
 		}
 	}

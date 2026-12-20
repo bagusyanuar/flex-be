@@ -78,32 +78,49 @@ func (uc *StockUsecase) ListStocks(ctx context.Context, filter domain.StockFilte
 }
 
 func (uc *StockUsecase) listLowStocks(ctx context.Context, matchingMaterialIDs []string, params response.PaginationParams) ([]StockBalanceView, int64, error) {
-	allStocks, _, err := uc.stockRepo.List(ctx, matchingMaterialIDs, true, response.PaginationParams{Page: 1, PerPage: 10000})
+	allStocks, err := uc.stockRepo.ListBalances(ctx, matchingMaterialIDs)
 	if err != nil {
 		return nil, 0, err
 	}
-	views, err := uc.enrichStockViews(ctx, allStocks)
+	if len(allStocks) == 0 {
+		return []StockBalanceView{}, 0, nil
+	}
+
+	matIDs := make([]string, len(allStocks))
+	for i, s := range allStocks {
+		matIDs[i] = s.MaterialID
+	}
+	matMap, err := uc.fetchMaterialMap(ctx, matIDs)
 	if err != nil {
 		return nil, 0, err
 	}
 
-	filtered := make([]StockBalanceView, 0, len(views))
-	for _, v := range views {
-		if v.IsLowStock {
-			filtered = append(filtered, v)
+	lowStocks := make([]*domain.Stock, 0)
+	for _, s := range allStocks {
+		mat, ok := matMap[s.MaterialID]
+		if !ok {
+			continue
+		}
+		if s.QtyOnHand.LessThanOrEqual(mat.MinStock) {
+			lowStocks = append(lowStocks, s)
 		}
 	}
 
-	total := int64(len(filtered))
+	total := int64(len(lowStocks))
 	start := (params.Page - 1) * params.PerPage
-	if start >= len(filtered) {
+	if start >= len(lowStocks) {
 		return []StockBalanceView{}, total, nil
 	}
 	end := start + params.PerPage
-	if end > len(filtered) {
-		end = len(filtered)
+	if end > len(lowStocks) {
+		end = len(lowStocks)
 	}
-	return filtered[start:end], total, nil
+
+	views, err := uc.enrichStockViews(ctx, lowStocks[start:end])
+	if err != nil {
+		return nil, 0, err
+	}
+	return views, total, nil
 }
 
 // GetStockByMaterialID returns the stock balance detail for a single material SKU.
@@ -262,26 +279,28 @@ func (uc *StockUsecase) RecordMovements(ctx context.Context, inputs []RecordStoc
 		uomIDSet[in.UoMID] = struct{}{}
 	}
 
-	matMap, err := uc.fetchMaterialMap(ctx, mapKeys(matIDSet))
+	matIDs := mapKeys(matIDSet)
+	matMap, err := uc.fetchMaterialMap(ctx, matIDs)
 	if err != nil {
 		return err
+	}
+	for _, matID := range matIDs {
+		if _, ok := matMap[matID]; !ok {
+			return domain.ErrMaterialNotFound
+		}
 	}
 	uomMap, err := uc.fetchUoMMap(ctx, mapKeys(uomIDSet))
 	if err != nil {
 		return err
 	}
 
+	convs, err := uc.materialReader.GetConversionsByMaterialIDs(ctx, matIDs)
+	if err != nil {
+		return err
+	}
 	convMap := make(map[string][]*domain.ConversionSummary, len(matMap))
-	for matID := range matIDSet {
-		mat, ok := matMap[matID]
-		if !ok {
-			return domain.ErrMaterialNotFound
-		}
-		convs, err := uc.materialReader.GetConversionsByMaterialID(ctx, mat.ID)
-		if err != nil {
-			return err
-		}
-		convMap[matID] = convs
+	for _, c := range convs {
+		convMap[c.MaterialID] = append(convMap[c.MaterialID], c)
 	}
 
 	sorted := make([]RecordStockMovementInput, len(inputs))

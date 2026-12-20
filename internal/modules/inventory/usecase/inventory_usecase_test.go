@@ -72,6 +72,15 @@ func (r *memStockRepo) List(_ context.Context, materialIDs []string, _ bool, _ r
 	return out, int64(len(out)), nil
 }
 
+func (r *memStockRepo) ListBalances(_ context.Context, _ []string) ([]*domain.Stock, error) {
+	out := make([]*domain.Stock, 0, len(r.stocks))
+	for _, s := range r.stocks {
+		cp := *s
+		out = append(out, &cp)
+	}
+	return out, nil
+}
+
 type memLedgerRepo struct {
 	entries []*domain.StockLedger
 }
@@ -252,6 +261,18 @@ func (r *stubMaterialReader) GetProductsByIDs(_ context.Context, _ []string) ([]
 
 func (r *stubMaterialReader) GetConversionsByMaterialID(_ context.Context, materialID string) ([]*domain.ConversionSummary, error) {
 	return r.convs[materialID], nil
+}
+
+func (r *stubMaterialReader) GetConversionsByMaterialIDs(_ context.Context, materialIDs []string) ([]*domain.ConversionSummary, error) {
+	var out []*domain.ConversionSummary
+	for _, id := range materialIDs {
+		for _, c := range r.convs[id] {
+			cp := *c
+			cp.MaterialID = id
+			out = append(out, &cp)
+		}
+	}
+	return out, nil
 }
 
 type stubUoMReader struct {

@@ -6,7 +6,6 @@ import (
 	inventorydomain "github.com/bagusyanuar/flex-be/internal/modules/inventory/domain"
 	materialdomain "github.com/bagusyanuar/flex-be/internal/modules/material/domain"
 	uomdomain "github.com/bagusyanuar/flex-be/internal/modules/uom/domain"
-	"github.com/bagusyanuar/flex-be/pkg/response"
 )
 
 type inventoryMaterialAdapter struct {
@@ -36,19 +35,11 @@ func (a *inventoryMaterialAdapter) GetMaterialsByIDs(ctx context.Context, ids []
 }
 
 func (a *inventoryMaterialAdapter) SearchMaterialIDs(ctx context.Context, search string, categoryID, brandID *string) ([]string, error) {
-	items, _, err := a.matRepo.List(ctx, materialdomain.MaterialFilter{
+	return a.matRepo.SearchIDs(ctx, materialdomain.MaterialFilter{
 		Search:     search,
 		CategoryID: categoryID,
 		BrandID:    brandID,
-	}, response.PaginationParams{Page: 1, PerPage: 10000})
-	if err != nil {
-		return nil, err
-	}
-	ids := make([]string, len(items))
-	for i, m := range items {
-		ids[i] = m.ID
-	}
-	return ids, nil
+	})
 }
 
 func (a *inventoryMaterialAdapter) GetProductsByIDs(ctx context.Context, ids []string) ([]*inventorydomain.ProductSummary, error) {
@@ -76,6 +67,23 @@ func (a *inventoryMaterialAdapter) GetConversionsByMaterialID(ctx context.Contex
 	out := make([]*inventorydomain.ConversionSummary, len(items))
 	for i, c := range items {
 		out[i] = &inventorydomain.ConversionSummary{
+			MaterialID:       c.MaterialID,
+			UoMID:            c.UoMID,
+			ConversionFactor: c.ConversionFactor,
+		}
+	}
+	return out, nil
+}
+
+func (a *inventoryMaterialAdapter) GetConversionsByMaterialIDs(ctx context.Context, materialIDs []string) ([]*inventorydomain.ConversionSummary, error) {
+	items, err := a.convRepo.GetByMaterialIDs(ctx, materialIDs)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*inventorydomain.ConversionSummary, len(items))
+	for i, c := range items {
+		out[i] = &inventorydomain.ConversionSummary{
+			MaterialID:       c.MaterialID,
 			UoMID:            c.UoMID,
 			ConversionFactor: c.ConversionFactor,
 		}
