@@ -1,0 +1,381 @@
+openapi: 3.0.3
+info:
+  title: Flex Inventory API — Sales Module
+  version: 1.0.0
+  description: Direct sales transactions (DRAFT/CONFIRMED/CANCELLED) with auto stock-out from inventory and customer receivable payment tracking (UNPAID/PARTIAL/PAID).
+
+servers:
+  - url: /api/v1
+
+tags:
+  - name: Sales
+    description: Direct sales CRUD, confirmation (stock-out), cancellation (void), and customer receivable payments
+
+paths:
+  /sales:
+    get:
+      tags: [Sales]
+      summary: List sales (paginated)
+      description: "Permission: `sales.view`"
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - $ref: '../common.yaml#/components/parameters/PageParam'
+        - $ref: '../common.yaml#/components/parameters/PerPageParam'
+        - $ref: '../common.yaml#/components/parameters/SearchParam'
+        - name: customer_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: status
+          in: query
+          schema: { type: string, enum: [DRAFT, CONFIRMED, CANCELLED] }
+        - name: payment_status
+          in: query
+          schema: { type: string, enum: [UNPAID, PARTIAL, PAID] }
+        - name: date_from
+          in: query
+          schema: { type: string, format: date }
+        - name: date_to
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Paginated sales
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/SalesSummaryResponse' }
+                  meta: { $ref: '../common.yaml#/components/schemas/PaginationMeta' }
+        '401': { $ref: '../common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: '../common.yaml#/components/responses/Forbidden' }
+
+    post:
+      tags: [Sales]
+      summary: Create a sale (draft or auto-confirmed)
+      description: "Permission: `sales.create` (plus `sales.confirm` when `auto_confirm: true`). Accepts batch `items`. When `auto_confirm: true`, immediately validates stock and posts `SALES_OUT` to inventory."
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SalesRequest' }
+      responses:
+        '201':
+          description: Sale created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/SalesDetailResponse' }
+        '401': { $ref: '../common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: '../common.yaml#/components/responses/Forbidden' }
+        '409': { $ref: '../common.yaml#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /sales/{id}:
+    get:
+      tags: [Sales]
+      summary: Get sale detail with items and payments
+      description: "Permission: `sales.view`"
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Sale detail
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/SalesDetailResponse' }
+        '401': { $ref: '../common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: '../common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '../common.yaml#/components/responses/NotFound' }
+
+    put:
+      tags: [Sales]
+      summary: Update a draft sale (replaces items in batch)
+      description: "Permission: `sales.create`. Only allowed when status is `DRAFT`."
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateSalesRequest' }
+      responses:
+        '200':
+          description: Draft sale updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/SalesDetailResponse' }
+        '401': { $ref: '../common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: '../common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '../common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '../common.yaml#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+    delete:
+      tags: [Sales]
+      summary: Soft delete a draft sale
+      description: "Permission: `sales.create`. Only allowed when status is `DRAFT`."
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Draft sale deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { nullable: true }
+        '401': { $ref: '../common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: '../common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '../common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '../common.yaml#/components/responses/Conflict' }
+
+  /sales/{id}/confirm:
+    post:
+      tags: [Sales]
+      summary: Confirm a draft sale and post stock-out
+      description: "Permission: `sales.confirm`. Transitions `DRAFT` -> `CONFIRMED` and atomically posts `SALES_OUT` to inventory (rejected with 409 if stock is insufficient)."
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Sale confirmed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/SalesDetailResponse' }
+        '401': { $ref: '../common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: '../common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '../common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '../common.yaml#/components/responses/Conflict' }
+
+  /sales/{id}/cancel:
+    post:
+      tags: [Sales]
+      summary: Cancel (void) a confirmed sale and restore stock
+      description: "Permission: `sales.cancel`. Transitions `CONFIRMED` -> `CANCELLED` and posts `SALES_VOID` to inventory. Rejected if payments exist."
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CancelSalesRequest' }
+      responses:
+        '200':
+          description: Sale cancelled
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/SalesDetailResponse' }
+        '401': { $ref: '../common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: '../common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '../common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '../common.yaml#/components/responses/Conflict' }
+
+  /sales/{id}/payments:
+    post:
+      tags: [Sales]
+      summary: Record a customer receivable payment
+      description: "Permission: `sales.pay`. Only allowed on `CONFIRMED` sales with `remaining_amount > 0`. Automatically updates `payment_status` (`UNPAID` -> `PARTIAL` -> `PAID`)."
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RecordSalesPaymentRequest' }
+      responses:
+        '201':
+          description: Payment recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/SalesDetailResponse' }
+        '401': { $ref: '../common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: '../common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '../common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '../common.yaml#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+components:
+  securitySchemes:
+    BearerAuth:
+      $ref: '../common.yaml#/components/securitySchemes/BearerAuth'
+
+  responses:
+    ValidationError:
+      description: Field validation error
+      content:
+        application/json:
+          schema:
+            $ref: '../common.yaml#/components/schemas/ValidationErrorResponse'
+          example:
+            success: false
+            error:
+              code: VALIDATION_ERROR
+              message: validation failed
+              details:
+                sales_date:
+                  - sales_date harus berupa field yang wajib diisi
+
+  schemas:
+    SalesItemRequest:
+      type: object
+      required: [material_id, uom_id, qty, unit_price]
+      properties:
+        material_id: { type: string, format: uuid }
+        uom_id: { type: string, format: uuid }
+        qty: { type: string, example: '2.0000' }
+        unit_price: { type: integer, format: int64, example: 1850000 }
+        discount_amount: { type: integer, format: int64, default: 0, example: 50000 }
+        notes: { type: string, nullable: true }
+
+    SalesRequest:
+      type: object
+      required: [sales_date, items]
+      description: Either `customer_id` or `customer_name` must be provided.
+      properties:
+        customer_id: { type: string, format: uuid, nullable: true }
+        customer_name: { type: string, maxLength: 150, nullable: true, example: Percetakan Maju Jaya }
+        sales_date: { type: string, format: date, example: '2026-12-20' }
+        due_date: { type: string, format: date, nullable: true, example: '2027-01-19' }
+        discount_amount: { type: integer, format: int64, default: 0, example: 100000 }
+        notes: { type: string, nullable: true }
+        auto_confirm: { type: boolean, default: false }
+        items:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/SalesItemRequest' }
+
+    UpdateSalesRequest:
+      type: object
+      required: [sales_date, items]
+      description: Either `customer_id` or `customer_name` must be provided.
+      properties:
+        customer_id: { type: string, format: uuid, nullable: true }
+        customer_name: { type: string, maxLength: 150, nullable: true }
+        sales_date: { type: string, format: date }
+        due_date: { type: string, format: date, nullable: true }
+        discount_amount: { type: integer, format: int64, default: 0 }
+        notes: { type: string, nullable: true }
+        items:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/SalesItemRequest' }
+
+    CancelSalesRequest:
+      type: object
+      properties:
+        cancellation_reason: { type: string, nullable: true }
+
+    RecordSalesPaymentRequest:
+      type: object
+      required: [payment_date, amount, payment_method]
+      properties:
+        payment_date: { type: string, format: date, example: '2026-12-20' }
+        amount: { type: integer, format: int64, example: 1500000 }
+        payment_method: { type: string, enum: [CASH, TRANSFER, GIRO, OTHER] }
+        reference_number: { type: string, maxLength: 100, nullable: true }
+        notes: { type: string, nullable: true }
+
+    SalesSummaryResponse:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        sales_number: { type: string, example: SLS-202612-0001 }
+        customer_id: { type: string, format: uuid, nullable: true }
+        customer_name: { type: string, example: Percetakan Maju Jaya }
+        sales_date: { type: string, format: date }
+        due_date: { type: string, format: date, nullable: true }
+        subtotal_amount: { type: integer, format: int64 }
+        discount_amount: { type: integer, format: int64 }
+        total_amount: { type: integer, format: int64 }
+        paid_amount: { type: integer, format: int64 }
+        remaining_amount: { type: integer, format: int64 }
+        currency: { type: string, example: IDR }
+        status: { type: string, enum: [DRAFT, CONFIRMED, CANCELLED] }
+        payment_status: { type: string, enum: [UNPAID, PARTIAL, PAID] }
+        notes: { type: string, nullable: true }
+        created_by: { type: string, format: uuid }
+        confirmed_by: { type: string, format: uuid, nullable: true }
+        confirmed_at: { type: string, format: date-time, nullable: true }
+        cancelled_by: { type: string, format: uuid, nullable: true }
+        cancelled_at: { type: string, format: date-time, nullable: true }
+        cancellation_reason: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    SalesItemResponse:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        material_id: { type: string, format: uuid }
+        sku: { type: string }
+        variant_name: { type: string }
+        uom_id: { type: string, format: uuid }
+        uom_code: { type: string }
+        qty: { type: string }
+        unit_price: { type: integer, format: int64 }
+        discount_amount: { type: integer, format: int64 }
+        subtotal: { type: integer, format: int64 }
+        currency: { type: string }
+        notes: { type: string, nullable: true }
+
+    SalesPaymentResponse:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        payment_number: { type: string, example: PAY-SLS-202612-0001 }
+        payment_date: { type: string, format: date }
+        amount: { type: integer, format: int64 }
+        currency: { type: string }
+        payment_method: { type: string, enum: [CASH, TRANSFER, GIRO, OTHER] }
+        reference_number: { type: string, nullable: true }
+        notes: { type: string, nullable: true }
+        created_by: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+
+    SalesDetailResponse:
+      allOf:
+        - $ref: '#/components/schemas/SalesSummaryResponse'
+        - type: object
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/SalesItemResponse' }
+            payments:
+              type: array
+              items: { $ref: '#/components/schemas/SalesPaymentResponse' }

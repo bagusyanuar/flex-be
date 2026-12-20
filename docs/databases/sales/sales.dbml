@@ -1,0 +1,40 @@
+// Table: sales (Module: sales)
+
+Table sales {
+  id uuid [pk, default: `gen_random_uuid()`, note: 'UUID v4 primary key']
+  sales_number varchar(60) [not null, note: 'Unique sequential document number (e.g., SLS-202612-0001)']
+  customer_id uuid [ref: > customers.id, note: 'Optional registered customer reference (null for free-text customer)']
+  customer_name varchar(150) [not null, note: 'Snapshot of registered customer name or free-text customer name']
+  sales_date date [not null, note: 'Transaction date']
+  due_date date [note: 'Optional payment due date for credit sales']
+  subtotal_amount bigint [not null, default: 0, note: 'Sum of item subtotals in minor currency units (pkg/money)']
+  discount_amount bigint [not null, default: 0, note: 'Global invoice-level discount in minor currency units']
+  total_amount bigint [not null, default: 0, note: 'subtotal_amount - discount_amount']
+  paid_amount bigint [not null, default: 0, note: 'Total amount paid so far']
+  remaining_amount bigint [not null, default: 0, note: 'total_amount - paid_amount']
+  currency varchar(3) [not null, default: 'IDR', note: 'ISO 4217 currency code']
+  status varchar(20) [not null, default: 'DRAFT', note: 'DRAFT | CONFIRMED | CANCELLED']
+  payment_status varchar(20) [not null, default: 'UNPAID', note: 'UNPAID | PARTIAL | PAID']
+  notes text [note: 'Optional sales notes']
+  created_by uuid [not null, ref: > users.id, note: 'User who created the sale']
+  confirmed_by uuid [ref: > users.id, note: 'User who confirmed stock-out']
+  confirmed_at timestamptz [note: 'Confirmation timestamp']
+  cancelled_by uuid [ref: > users.id, note: 'User who cancelled/voided the sale']
+  cancelled_at timestamptz [note: 'Cancellation timestamp']
+  cancellation_reason text [note: 'Optional reason when status = CANCELLED']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz [note: 'Soft delete timestamp (only applicable to DRAFT)']
+
+  indexes {
+    sales_number [unique, name: 'uq_sales_number_active', note: 'PostgreSQL partial unique index: WHERE deleted_at IS NULL']
+    customer_id [name: 'idx_sales_customer_id']
+    customer_name [name: 'idx_sales_customer_name']
+    sales_date [name: 'idx_sales_date']
+    status [name: 'idx_sales_status']
+    payment_status [name: 'idx_sales_payment_status']
+    deleted_at [name: 'idx_sales_deleted_at']
+  }
+
+  Note: 'Direct sales headers. Confirming posts SALES_OUT to inventory; cancelling posts SALES_VOID.'
+}

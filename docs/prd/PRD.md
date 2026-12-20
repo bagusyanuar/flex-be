@@ -117,6 +117,6 @@ Setiap modul pada Fase 1 akan memiliki dokumen PRD detail di `docs/prd/modules/`
 | 3b | `customer` | [customer.md](modules/customer.md) | Selesai | Data Master Customer B2B (Minimalis) |
 | 4 | `inventory` | [inventory.md](modules/inventory.md) | Selesai | Stock Balance (`on_hand`), Immutable Stock Ledger, Adjustment, Opname |
 | 5 | `purchase` | [purchase.md](modules/purchase.md) | Selesai | Direct Purchase (Auto Stock-In) & Pembayaran Hutang (`UNPAID/PARTIAL/PAID`) |
-| 6 | `sales` | `docs/prd/modules/sales.md` | **Berikutnya** | Direct Sales (Auto Stock-Out) & Pembayaran Piutang (`UNPAID/PARTIAL/PAID`) |
+| 6 | `sales` | [sales.md](modules/sales.md) | Selesai | Direct Sales (Auto Stock-Out) & Pembayaran Piutang (`UNPAID/PARTIAL/PAID`) |
 
 > **Catatan Progres Tambahan:** Dokumentasi API interaktif (**Modular OpenAPI + Embedded Swagger UI** di `/docs` & `/docs/versions.json`) sudah aktif untuk seluruh modul yang selesai (`auth`, `user`, `rbac`, `uom`, `material`, `supplier`, `customer`).

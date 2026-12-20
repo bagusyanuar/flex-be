@@ -45,6 +45,11 @@
       "label": "09 - Purchase (Direct Purchase & Supplier Payments)",
       "version": "1.0.0",
       "spec": "/docs/modules/purchase.yaml"
+    },
+    "sales": {
+      "label": "10 - Sales (Direct Sales & Customer Payments)",
+      "version": "1.0.0",
+      "spec": "/docs/modules/sales.yaml"
     }
   }
 }

@@ -41,6 +41,10 @@ docs/databases/
     ├── purchases.dbml                   # Header pembelian langsung (DRAFT/CONFIRMED/CANCELLED) & status hutang
     ├── purchase_items.dbml              # Detail item pembelian + diskon per item
     └── purchase_payments.dbml           # Riwayat pembayaran hutang supplier (UNPAID/PARTIAL/PAID)
+└── sales/
+    ├── sales.dbml                       # Header penjualan langsung (DRAFT/CONFIRMED/CANCELLED) & status piutang
+    ├── sales_items.dbml                 # Detail item penjualan + diskon per item
+    └── sales_payments.dbml              # Riwayat pembayaran piutang customer (UNPAID/PARTIAL/PAID)
 ```
 
 ---
