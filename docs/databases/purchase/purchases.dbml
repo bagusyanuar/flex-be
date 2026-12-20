@@ -1,0 +1,39 @@
+// Table: purchases (Module: purchase)
+
+Table purchases {
+  id uuid [pk, default: `gen_random_uuid()`, note: 'UUID v4 primary key']
+  purchase_number varchar(60) [not null, note: 'Unique sequential document number (e.g., PUR-202612-0001)']
+  supplier_id uuid [not null, ref: > suppliers.id, note: 'Supplier reference']
+  supplier_invoice_number varchar(100) [note: 'Optional supplier bill/invoice number']
+  purchase_date date [not null, note: 'Transaction date']
+  due_date date [note: 'Optional payment due date for credit purchases']
+  subtotal_amount bigint [not null, default: 0, note: 'Sum of item subtotals in minor currency units (pkg/money)']
+  discount_amount bigint [not null, default: 0, note: 'Global invoice-level discount in minor currency units']
+  total_amount bigint [not null, default: 0, note: 'subtotal_amount - discount_amount']
+  paid_amount bigint [not null, default: 0, note: 'Total amount paid so far']
+  remaining_amount bigint [not null, default: 0, note: 'total_amount - paid_amount']
+  currency varchar(3) [not null, default: 'IDR', note: 'ISO 4217 currency code']
+  status varchar(20) [not null, default: 'DRAFT', note: 'DRAFT | CONFIRMED | CANCELLED']
+  payment_status varchar(20) [not null, default: 'UNPAID', note: 'UNPAID | PARTIAL | PAID']
+  notes text [note: 'Optional purchase notes']
+  created_by uuid [not null, ref: > users.id, note: 'User who created the purchase']
+  confirmed_by uuid [ref: > users.id, note: 'User who confirmed stock-in']
+  confirmed_at timestamptz [note: 'Confirmation timestamp']
+  cancelled_by uuid [ref: > users.id, note: 'User who cancelled/voided the purchase']
+  cancelled_at timestamptz [note: 'Cancellation timestamp']
+  cancellation_reason text [note: 'Optional reason when status = CANCELLED']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz [note: 'Soft delete timestamp (only applicable to DRAFT)']
+
+  indexes {
+    purchase_number [unique, name: 'uq_purchases_number_active', note: 'PostgreSQL partial unique index: WHERE deleted_at IS NULL']
+    supplier_id [name: 'idx_purchases_supplier_id']
+    purchase_date [name: 'idx_purchases_date']
+    status [name: 'idx_purchases_status']
+    payment_status [name: 'idx_purchases_payment_status']
+    deleted_at [name: 'idx_purchases_deleted_at']
+  }
+
+  Note: 'Direct purchase headers. Confirming posts PURCHASE_IN to inventory; cancelling posts PURCHASE_VOID.'
+}

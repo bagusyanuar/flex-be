@@ -1,0 +1,379 @@
+openapi: 3.0.3
+info:
+  title: Flex Inventory API — Purchase Module
+  version: 1.0.0
+  description: Direct purchase transactions (DRAFT/CONFIRMED/CANCELLED) with auto stock-in to inventory and supplier debt payment tracking (UNPAID/PARTIAL/PAID).
+
+servers:
+  - url: /api/v1
+
+tags:
+  - name: Purchases
+    description: Direct purchase CRUD, confirmation (stock-in), cancellation (void), and supplier debt payments
+
+paths:
+  /purchases:
+    get:
+      tags: [Purchases]
+      summary: List purchases (paginated)
+      description: "Permission: `purchase.view`"
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - $ref: '../common.yaml#/components/parameters/PageParam'
+        - $ref: '../common.yaml#/components/parameters/PerPageParam'
+        - $ref: '../common.yaml#/components/parameters/SearchParam'
+        - name: supplier_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: status
+          in: query
+          schema: { type: string, enum: [DRAFT, CONFIRMED, CANCELLED] }
+        - name: payment_status
+          in: query
+          schema: { type: string, enum: [UNPAID, PARTIAL, PAID] }
+        - name: date_from
+          in: query
+          schema: { type: string, format: date }
+        - name: date_to
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Paginated purchases
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/PurchaseSummaryResponse' }
+                  meta: { $ref: '../common.yaml#/components/schemas/PaginationMeta' }
+        '401': { $ref: '../common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: '../common.yaml#/components/responses/Forbidden' }
+
+    post:
+      tags: [Purchases]
+      summary: Create a purchase (draft or auto-confirmed)
+      description: "Permission: `purchase.create` (plus `purchase.confirm` when `auto_confirm: true`). Accepts batch `items`. When `auto_confirm: true`, immediately posts `PURCHASE_IN` to inventory."
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PurchaseRequest' }
+      responses:
+        '201':
+          description: Purchase created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/PurchaseDetailResponse' }
+        '401': { $ref: '../common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: '../common.yaml#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /purchases/{id}:
+    get:
+      tags: [Purchases]
+      summary: Get purchase detail with items and payments
+      description: "Permission: `purchase.view`"
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Purchase detail
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/PurchaseDetailResponse' }
+        '401': { $ref: '../common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: '../common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '../common.yaml#/components/responses/NotFound' }
+
+    put:
+      tags: [Purchases]
+      summary: Update a draft purchase (replaces items in batch)
+      description: "Permission: `purchase.create`. Only allowed when status is `DRAFT`."
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdatePurchaseRequest' }
+      responses:
+        '200':
+          description: Draft purchase updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/PurchaseDetailResponse' }
+        '401': { $ref: '../common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: '../common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '../common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '../common.yaml#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+    delete:
+      tags: [Purchases]
+      summary: Soft delete a draft purchase
+      description: "Permission: `purchase.create`. Only allowed when status is `DRAFT`."
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Draft purchase deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { nullable: true }
+        '401': { $ref: '../common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: '../common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '../common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '../common.yaml#/components/responses/Conflict' }
+
+  /purchases/{id}/confirm:
+    post:
+      tags: [Purchases]
+      summary: Confirm a draft purchase and post stock-in
+      description: "Permission: `purchase.confirm`. Transitions `DRAFT` -> `CONFIRMED` and atomically posts `PURCHASE_IN` to inventory."
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Purchase confirmed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/PurchaseDetailResponse' }
+        '401': { $ref: '../common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: '../common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '../common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '../common.yaml#/components/responses/Conflict' }
+
+  /purchases/{id}/cancel:
+    post:
+      tags: [Purchases]
+      summary: Cancel (void) a confirmed purchase and reverse stock
+      description: "Permission: `purchase.cancel`. Transitions `CONFIRMED` -> `CANCELLED` and posts `PURCHASE_VOID` to inventory. Rejected if payments exist or current stock is insufficient."
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CancelPurchaseRequest' }
+      responses:
+        '200':
+          description: Purchase cancelled
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/PurchaseDetailResponse' }
+        '401': { $ref: '../common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: '../common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '../common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '../common.yaml#/components/responses/Conflict' }
+
+  /purchases/{id}/payments:
+    post:
+      tags: [Purchases]
+      summary: Record a supplier debt payment
+      description: "Permission: `purchase.pay`. Only allowed on `CONFIRMED` purchases with `remaining_amount > 0`. Automatically updates `payment_status` (`UNPAID` -> `PARTIAL` -> `PAID`)."
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RecordPurchasePaymentRequest' }
+      responses:
+        '201':
+          description: Payment recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/PurchaseDetailResponse' }
+        '401': { $ref: '../common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: '../common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '../common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '../common.yaml#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+components:
+  securitySchemes:
+    BearerAuth:
+      $ref: '../common.yaml#/components/securitySchemes/BearerAuth'
+
+  responses:
+    ValidationError:
+      description: Field validation error
+      content:
+        application/json:
+          schema:
+            $ref: '../common.yaml#/components/schemas/ValidationErrorResponse'
+          example:
+            success: false
+            error:
+              code: VALIDATION_ERROR
+              message: validation failed
+              details:
+                supplier_id:
+                  - supplier_id harus berupa field yang wajib diisi
+
+  schemas:
+    PurchaseItemRequest:
+      type: object
+      required: [material_id, uom_id, qty, unit_price]
+      properties:
+        material_id: { type: string, format: uuid }
+        uom_id: { type: string, format: uuid }
+        qty: { type: string, example: '2.0000' }
+        unit_price: { type: integer, format: int64, example: 1500000 }
+        discount_amount: { type: integer, format: int64, default: 0, example: 50000 }
+        notes: { type: string, nullable: true }
+
+    PurchaseRequest:
+      type: object
+      required: [supplier_id, purchase_date, items]
+      properties:
+        supplier_id: { type: string, format: uuid }
+        supplier_invoice_number: { type: string, maxLength: 100, nullable: true, example: INV-SUP-0012 }
+        purchase_date: { type: string, format: date, example: '2026-12-20' }
+        due_date: { type: string, format: date, nullable: true, example: '2027-01-19' }
+        discount_amount: { type: integer, format: int64, default: 0, example: 100000 }
+        notes: { type: string, nullable: true }
+        auto_confirm: { type: boolean, default: false }
+        items:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/PurchaseItemRequest' }
+
+    UpdatePurchaseRequest:
+      type: object
+      required: [supplier_id, purchase_date, items]
+      properties:
+        supplier_id: { type: string, format: uuid }
+        supplier_invoice_number: { type: string, maxLength: 100, nullable: true }
+        purchase_date: { type: string, format: date }
+        due_date: { type: string, format: date, nullable: true }
+        discount_amount: { type: integer, format: int64, default: 0 }
+        notes: { type: string, nullable: true }
+        items:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/PurchaseItemRequest' }
+
+    CancelPurchaseRequest:
+      type: object
+      properties:
+        cancellation_reason: { type: string, nullable: true }
+
+    RecordPurchasePaymentRequest:
+      type: object
+      required: [payment_date, amount, payment_method]
+      properties:
+        payment_date: { type: string, format: date, example: '2026-12-20' }
+        amount: { type: integer, format: int64, example: 1500000 }
+        payment_method: { type: string, enum: [CASH, TRANSFER, GIRO, OTHER] }
+        reference_number: { type: string, maxLength: 100, nullable: true }
+        notes: { type: string, nullable: true }
+
+    PurchaseSummaryResponse:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        purchase_number: { type: string, example: PUR-202612-0001 }
+        supplier_id: { type: string, format: uuid }
+        supplier_name: { type: string, example: PT Sumber Media Digital }
+        supplier_invoice_number: { type: string, nullable: true }
+        purchase_date: { type: string, format: date }
+        due_date: { type: string, format: date, nullable: true }
+        subtotal_amount: { type: integer, format: int64 }
+        discount_amount: { type: integer, format: int64 }
+        total_amount: { type: integer, format: int64 }
+        paid_amount: { type: integer, format: int64 }
+        remaining_amount: { type: integer, format: int64 }
+        currency: { type: string, example: IDR }
+        status: { type: string, enum: [DRAFT, CONFIRMED, CANCELLED] }
+        payment_status: { type: string, enum: [UNPAID, PARTIAL, PAID] }
+        notes: { type: string, nullable: true }
+        created_by: { type: string, format: uuid }
+        confirmed_by: { type: string, format: uuid, nullable: true }
+        confirmed_at: { type: string, format: date-time, nullable: true }
+        cancelled_by: { type: string, format: uuid, nullable: true }
+        cancelled_at: { type: string, format: date-time, nullable: true }
+        cancellation_reason: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    PurchaseItemResponse:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        material_id: { type: string, format: uuid }
+        sku: { type: string }
+        variant_name: { type: string }
+        uom_id: { type: string, format: uuid }
+        uom_code: { type: string }
+        qty: { type: string }
+        unit_price: { type: integer, format: int64 }
+        discount_amount: { type: integer, format: int64 }
+        subtotal: { type: integer, format: int64 }
+        currency: { type: string }
+        notes: { type: string, nullable: true }
+
+    PurchasePaymentResponse:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        payment_number: { type: string, example: PAY-PUR-202612-0001 }
+        payment_date: { type: string, format: date }
+        amount: { type: integer, format: int64 }
+        currency: { type: string }
+        payment_method: { type: string, enum: [CASH, TRANSFER, GIRO, OTHER] }
+        reference_number: { type: string, nullable: true }
+        notes: { type: string, nullable: true }
+        created_by: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+
+    PurchaseDetailResponse:
+      allOf:
+        - $ref: '#/components/schemas/PurchaseSummaryResponse'
+        - type: object
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/PurchaseItemResponse' }
+            payments:
+              type: array
+              items: { $ref: '#/components/schemas/PurchasePaymentResponse' }

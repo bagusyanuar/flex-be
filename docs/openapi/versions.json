@@ -40,6 +40,11 @@
       "label": "08 - Inventory (Stocks, Ledgers, Adjustments, Opnames)",
       "version": "1.0.0",
       "spec": "/docs/modules/inventory.yaml"
+    },
+    "purchase": {
+      "label": "09 - Purchase (Direct Purchase & Supplier Payments)",
+      "version": "1.0.0",
+      "spec": "/docs/modules/purchase.yaml"
     }
   }
 }

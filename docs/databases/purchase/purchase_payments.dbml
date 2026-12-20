@@ -1,0 +1,23 @@
+// Table: purchase_payments (Module: purchase)
+
+Table purchase_payments {
+  id uuid [pk, default: `gen_random_uuid()`, note: 'UUID v4 primary key']
+  payment_number varchar(60) [not null, unique, note: 'Unique payment receipt number (e.g., PAY-PUR-202612-0001)']
+  purchase_id uuid [not null, ref: > purchases.id, note: 'Target purchase header']
+  payment_date date [not null, note: 'Payment date']
+  amount bigint [not null, note: 'Positive payment amount in minor currency units (pkg/money)']
+  currency varchar(3) [not null, default: 'IDR', note: 'ISO 4217 currency code']
+  payment_method varchar(20) [not null, note: 'CASH | TRANSFER | GIRO | OTHER']
+  reference_number varchar(100) [note: 'Optional bank transfer / giro reference number']
+  notes text [note: 'Optional payment notes']
+  created_by uuid [not null, ref: > users.id, note: 'User who recorded the payment']
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    payment_number [unique, name: 'uq_purchase_payments_number']
+    purchase_id [name: 'idx_purchase_payments_purchase_id']
+    payment_date [name: 'idx_purchase_payments_date']
+  }
+
+  Note: 'Append-only supplier debt payment records updating purchase paid_amount and payment_status.'
+}

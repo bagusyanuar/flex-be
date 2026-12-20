@@ -37,6 +37,10 @@ docs/databases/
     ├── stock_adjustments.dbml           # Penyesuaian stok manual (DRAFT -> APPROVED / REJECTED)
     ├── stock_opnames.dbml               # Sesi hitung fisik stok opname
     └── stock_opname_items.dbml          # Detail item per sesi opname (system_qty vs physical_qty)
+└── purchase/
+    ├── purchases.dbml                   # Header pembelian langsung (DRAFT/CONFIRMED/CANCELLED) & status hutang
+    ├── purchase_items.dbml              # Detail item pembelian + diskon per item
+    └── purchase_payments.dbml           # Riwayat pembayaran hutang supplier (UNPAID/PARTIAL/PAID)
 ```
 
 ---
