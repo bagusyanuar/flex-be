@@ -40,3 +40,9 @@ Guidelines for high-performance GORM database interactions.
 ## 4. Context Propagation
 *   Always chain `.WithContext(ctx)` on every GORM operation.
 *   If an HTTP client disconnects or times out, the database query will be promptly aborted.
+
+## 5. No Arbitrary Pagination Limit Hacks for Cross-Module Filtering
+*   **NEVER** pass an arbitrary large `PerPage` (e.g. `PaginationParams{Page: 1, PerPage: 10000}`) to a paginated `List(...)` repository method to fetch all matching IDs or records for cross-module filtering.
+*   Instead:
+    1. Add a dedicated lightweight ID-projection method (e.g. `SearchIDs(ctx, filter)` using `Pluck("id")`) or minimal-column projection (e.g. `ListBalances` selecting only `id`, `material_id`, `qty_on_hand`).
+    2. Filter and paginate IDs/records **before** enriching with `GetByIDs(...)` so only the single requested page is enriched.

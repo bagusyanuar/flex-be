@@ -116,6 +116,10 @@ if err := r.getDB(ctx).Clauses(clause.OnConflict{
 * Generating sequential human-readable numbers (e.g., `ADJ-202612-0001`, `PUR-202612-0001`) via `CountByMonth + 1` can collide under concurrent requests.
 * Always wrap `Create` in a bounded retry loop that catches unique-constraint errors (`duplicate key` / constraint name) and increments the sequence offset.
 
+### 1.10 No Arbitrary Pagination Limit Hacks (`PerPage: 10000`)
+* **Never** call a paginated `List(...)` repository method with a hardcoded large `PerPage` (like `10000`) as a shortcut for cross-module filtering or in-memory aggregation.
+* Add a dedicated lightweight `SearchIDs` (`Pluck("id")`) or minimal-column projection (`ListBalances`), filter and slice/paginate **first**, and only enrich the single page returned to the caller.
+
 ---
 
 ## 2. Go Memory & CPU Optimization
@@ -254,3 +258,4 @@ Before finishing code or submitting a PR, verify:
 - [ ] Are multi-row updates batched via `clause.OnConflict` instead of looping `Updates`?
 - [ ] Are read-only metadata prefetched before acquiring `SELECT ... FOR UPDATE` locks, and are multi-item locks sorted deterministically by ID?
 - [ ] Are sequential document numbers protected against concurrent duplicate-key collisions?
+- [ ] Are cross-module filters free from arbitrary `PerPage` limit hacks (using `SearchIDs`/`Pluck` and enriching only the paginated slice)?
