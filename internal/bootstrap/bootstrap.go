@@ -27,6 +27,9 @@ import (
 	materialdelivery "github.com/bagusyanuar/flex-be/internal/modules/material/delivery"
 	materialinfra "github.com/bagusyanuar/flex-be/internal/modules/material/infrastructure"
 	materialusecase "github.com/bagusyanuar/flex-be/internal/modules/material/usecase"
+	purchasedelivery "github.com/bagusyanuar/flex-be/internal/modules/purchase/delivery"
+	purchaseinfra "github.com/bagusyanuar/flex-be/internal/modules/purchase/infrastructure"
+	purchaseusecase "github.com/bagusyanuar/flex-be/internal/modules/purchase/usecase"
 	rbacdelivery "github.com/bagusyanuar/flex-be/internal/modules/rbac/delivery"
 	rbacinfra "github.com/bagusyanuar/flex-be/internal/modules/rbac/infrastructure"
 	rbacusecase "github.com/bagusyanuar/flex-be/internal/modules/rbac/usecase"
@@ -180,6 +183,7 @@ func SetupApp(cfg *config.Config, db *gorm.DB, log *zap.Logger) *fiber.App {
 	stockLedgerRepo := inventoryinfra.NewStockLedgerRepository(db)
 	stockAdjRepo := inventoryinfra.NewStockAdjustmentRepository(db)
 	stockOpnameRepo := inventoryinfra.NewStockOpnameRepository(db)
+	purchaseRepo := purchaseinfra.NewPurchaseRepository(db)
 
 	// Shared services
 	rateLimiter := limiter.NewMemoryRateLimiter()
@@ -206,6 +210,15 @@ func SetupApp(cfg *config.Config, db *gorm.DB, log *zap.Logger) *fiber.App {
 	stockUC := inventoryusecase.NewStockUsecase(stockRepo, stockLedgerRepo, invMatAdapter, invUoMAdapter, txManager, log)
 	stockAdjUC := inventoryusecase.NewStockAdjustmentUsecase(stockAdjRepo, stockUC, invMatAdapter, invUoMAdapter, txManager, log)
 	stockOpnameUC := inventoryusecase.NewStockOpnameUsecase(stockOpnameRepo, stockRepo, stockLedgerRepo, stockUC, invMatAdapter, invUoMAdapter, txManager, log)
+	purchaseUC := purchaseusecase.NewPurchaseUsecase(
+		purchaseRepo,
+		&purchaseSupplierAdapter{repo: supplierRepo},
+		&purchaseMaterialAdapter{matRepo: materialRepo},
+		&purchaseUoMAdapter{uomRepo: uomRepo},
+		&purchaseStockMutatorAdapter{stockUC: stockUC},
+		txManager,
+		log,
+	)
 	authUC := authusecase.NewAuthUsecase(userRepo, refreshRepo, jwtManager, rateLimiter, authusecase.AuthConfig{
 		AccessExpiration:  cfg.JWTExpiration,
 		RefreshExpiration: cfg.JWTRefreshExpiration,
@@ -227,6 +240,7 @@ func SetupApp(cfg *config.Config, db *gorm.DB, log *zap.Logger) *fiber.App {
 	supplierdelivery.NewSupplierHandler(api, supplierUC, jwtManager, rbacUC)
 	customerdelivery.NewCustomerHandler(api, customerUC, jwtManager, rbacUC)
 	inventorydelivery.NewInventoryHandler(api, stockUC, stockAdjUC, stockOpnameUC, jwtManager, rbacUC)
+	purchasedelivery.NewPurchaseHandler(api, purchaseUC, jwtManager, rbacUC)
 
 	return app
 }
