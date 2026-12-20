@@ -26,6 +26,10 @@ Flex is a Digital Printing Material Supplier Inventory backend built with Go, Fi
 └── migrations                      # Raw SQL up/down migrations (PostgreSQL)
 ```
 
+## Companion Repositories
+
+- **Frontend (`flex-fe`)**: Located adjacent to this repository at `../flex-fe` (`/Users/dystopia/projects/made-printing/flex-fe`). Built with Svelte 5, SvelteKit, Tailwind CSS v4, TanStack Query/Table, Axios, and Zod. Consult `../flex-fe` directly when verifying API contract integration, auth/CORS behavior, or frontend UI expectations.
+
 ## Critical Agent Instructions
 
 Whenever you are writing, refactoring, or generating code in this repository:
