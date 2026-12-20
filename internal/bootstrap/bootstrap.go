@@ -33,6 +33,9 @@ import (
 	rbacdelivery "github.com/bagusyanuar/flex-be/internal/modules/rbac/delivery"
 	rbacinfra "github.com/bagusyanuar/flex-be/internal/modules/rbac/infrastructure"
 	rbacusecase "github.com/bagusyanuar/flex-be/internal/modules/rbac/usecase"
+	salesdelivery "github.com/bagusyanuar/flex-be/internal/modules/sales/delivery"
+	salesinfra "github.com/bagusyanuar/flex-be/internal/modules/sales/infrastructure"
+	salesusecase "github.com/bagusyanuar/flex-be/internal/modules/sales/usecase"
 	supplierdelivery "github.com/bagusyanuar/flex-be/internal/modules/supplier/delivery"
 	supplierinfra "github.com/bagusyanuar/flex-be/internal/modules/supplier/infrastructure"
 	supplierusecase "github.com/bagusyanuar/flex-be/internal/modules/supplier/usecase"
@@ -184,6 +187,7 @@ func SetupApp(cfg *config.Config, db *gorm.DB, log *zap.Logger) *fiber.App {
 	stockAdjRepo := inventoryinfra.NewStockAdjustmentRepository(db)
 	stockOpnameRepo := inventoryinfra.NewStockOpnameRepository(db)
 	purchaseRepo := purchaseinfra.NewPurchaseRepository(db)
+	salesRepo := salesinfra.NewSalesRepository(db)
 
 	// Shared services
 	rateLimiter := limiter.NewMemoryRateLimiter()
@@ -219,6 +223,15 @@ func SetupApp(cfg *config.Config, db *gorm.DB, log *zap.Logger) *fiber.App {
 		txManager,
 		log,
 	)
+	salesUC := salesusecase.NewSalesUsecase(
+		salesRepo,
+		&salesCustomerAdapter{repo: customerRepo},
+		&salesMaterialAdapter{matRepo: materialRepo},
+		&salesUoMAdapter{uomRepo: uomRepo},
+		&salesStockMutatorAdapter{stockUC: stockUC},
+		txManager,
+		log,
+	)
 	authUC := authusecase.NewAuthUsecase(userRepo, refreshRepo, jwtManager, rateLimiter, authusecase.AuthConfig{
 		AccessExpiration:  cfg.JWTExpiration,
 		RefreshExpiration: cfg.JWTRefreshExpiration,
@@ -241,6 +254,7 @@ func SetupApp(cfg *config.Config, db *gorm.DB, log *zap.Logger) *fiber.App {
 	customerdelivery.NewCustomerHandler(api, customerUC, jwtManager, rbacUC)
 	inventorydelivery.NewInventoryHandler(api, stockUC, stockAdjUC, stockOpnameUC, jwtManager, rbacUC)
 	purchasedelivery.NewPurchaseHandler(api, purchaseUC, jwtManager, rbacUC)
+	salesdelivery.NewSalesHandler(api, salesUC, jwtManager, rbacUC)
 
 	return app
 }
