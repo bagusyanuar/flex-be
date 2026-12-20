@@ -63,7 +63,8 @@ func (m PaymentMethod) IsValid() bool {
 type Purchase struct {
 	ID                    string
 	PurchaseNumber        string
-	SupplierID            string
+	SupplierID            *string
+	SupplierName          string
 	SupplierInvoiceNumber *string
 	PurchaseDate          time.Time
 	DueDate               *time.Time
@@ -88,7 +89,9 @@ type Purchase struct {
 
 // NewPurchase creates a new DRAFT Purchase entity.
 func NewPurchase(
-	number, supplierID string,
+	number string,
+	supplierID *string,
+	supplierName string,
 	supplierInvoiceNumber *string,
 	purchaseDate time.Time,
 	dueDate *time.Time,
@@ -101,6 +104,7 @@ func NewPurchase(
 		ID:                    uuid.NewString(),
 		PurchaseNumber:        number,
 		SupplierID:            supplierID,
+		SupplierName:          supplierName,
 		SupplierInvoiceNumber: supplierInvoiceNumber,
 		PurchaseDate:          purchaseDate,
 		DueDate:               dueDate,

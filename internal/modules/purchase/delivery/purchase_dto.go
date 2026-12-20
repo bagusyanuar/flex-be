@@ -18,7 +18,8 @@ type PurchaseItemRequest struct {
 
 // CreatePurchaseRequest represents the request body for creating a purchase.
 type CreatePurchaseRequest struct {
-	SupplierID            string                `json:"supplier_id" validate:"required,uuid4"`
+	SupplierID            *string               `json:"supplier_id" validate:"omitempty,uuid4"`
+	SupplierName          *string               `json:"supplier_name" validate:"omitempty,max=150"`
 	SupplierInvoiceNumber *string               `json:"supplier_invoice_number" validate:"omitempty,max=100"`
 	PurchaseDate          string                `json:"purchase_date" validate:"required"`
 	DueDate               *string               `json:"due_date"`
@@ -30,7 +31,8 @@ type CreatePurchaseRequest struct {
 
 // UpdatePurchaseRequest represents the request body for updating a DRAFT purchase.
 type UpdatePurchaseRequest struct {
-	SupplierID            string                `json:"supplier_id" validate:"required,uuid4"`
+	SupplierID            *string               `json:"supplier_id" validate:"omitempty,uuid4"`
+	SupplierName          *string               `json:"supplier_name" validate:"omitempty,max=150"`
 	SupplierInvoiceNumber *string               `json:"supplier_invoice_number" validate:"omitempty,max=100"`
 	PurchaseDate          string                `json:"purchase_date" validate:"required"`
 	DueDate               *string               `json:"due_date"`
@@ -57,7 +59,7 @@ type RecordPurchasePaymentRequest struct {
 type PurchaseSummaryResponse struct {
 	ID                    string     `json:"id"`
 	PurchaseNumber        string     `json:"purchase_number"`
-	SupplierID            string     `json:"supplier_id"`
+	SupplierID            *string    `json:"supplier_id"`
 	SupplierName          string     `json:"supplier_name"`
 	SupplierInvoiceNumber *string    `json:"supplier_invoice_number"`
 	PurchaseDate          string     `json:"purchase_date"`

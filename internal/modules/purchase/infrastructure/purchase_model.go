@@ -14,7 +14,8 @@ import (
 type PurchaseModel struct {
 	ID                    string         `gorm:"column:id;type:uuid;primaryKey"`
 	PurchaseNumber        string         `gorm:"column:purchase_number;type:varchar(60);not null"`
-	SupplierID            string         `gorm:"column:supplier_id;type:uuid;not null"`
+	SupplierID            *string        `gorm:"column:supplier_id;type:uuid"`
+	SupplierName          string         `gorm:"column:supplier_name;type:varchar(150);not null"`
 	SupplierInvoiceNumber *string        `gorm:"column:supplier_invoice_number;type:varchar(100)"`
 	PurchaseDate          time.Time      `gorm:"column:purchase_date;type:date;not null"`
 	DueDate               *time.Time     `gorm:"column:due_date;type:date"`
@@ -54,6 +55,7 @@ func (m *PurchaseModel) ToDomain() *domain.Purchase {
 		ID:                    m.ID,
 		PurchaseNumber:        m.PurchaseNumber,
 		SupplierID:            m.SupplierID,
+		SupplierName:          m.SupplierName,
 		SupplierInvoiceNumber: m.SupplierInvoiceNumber,
 		PurchaseDate:          m.PurchaseDate,
 		DueDate:               m.DueDate,
@@ -83,6 +85,7 @@ func FromPurchaseDomain(p *domain.Purchase) *PurchaseModel {
 		ID:                    p.ID,
 		PurchaseNumber:        p.PurchaseNumber,
 		SupplierID:            p.SupplierID,
+		SupplierName:          p.SupplierName,
 		SupplierInvoiceNumber: p.SupplierInvoiceNumber,
 		PurchaseDate:          p.PurchaseDate,
 		DueDate:               p.DueDate,

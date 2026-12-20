@@ -58,18 +58,9 @@ func (uc *PurchaseUsecase) List(ctx context.Context, filter domain.PurchaseFilte
 		return []PurchaseSummaryView{}, total, nil
 	}
 
-	supIDSet := make(map[string]struct{}, len(items))
-	for _, p := range items {
-		supIDSet[p.SupplierID] = struct{}{}
-	}
-	supMap, err := uc.fetchSupplierMap(ctx, mapKeys(supIDSet))
-	if err != nil {
-		return nil, 0, err
-	}
-
 	views := make([]PurchaseSummaryView, len(items))
 	for i, p := range items {
-		views[i] = toSummaryView(p, supMap[p.SupplierID])
+		views[i] = toSummaryView(p)
 	}
 	return views, total, nil
 }
@@ -85,11 +76,6 @@ func (uc *PurchaseUsecase) GetByID(ctx context.Context, id string) (*PurchaseDet
 		return nil, err
 	}
 	payments, err := uc.repo.GetPaymentsByPurchaseID(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-
-	supMap, err := uc.fetchSupplierMap(ctx, []string{p.SupplierID})
 	if err != nil {
 		return nil, err
 	}
@@ -151,7 +137,7 @@ func (uc *PurchaseUsecase) GetByID(ctx context.Context, id string) (*PurchaseDet
 	}
 
 	return &PurchaseDetailView{
-		PurchaseSummaryView: toSummaryView(p, supMap[p.SupplierID]),
+		PurchaseSummaryView: toSummaryView(p),
 		Items:               itemViews,
 		Payments:            paymentViews,
 	}, nil
@@ -159,7 +145,8 @@ func (uc *PurchaseUsecase) GetByID(ctx context.Context, id string) (*PurchaseDet
 
 // Create creates a new DRAFT purchase or immediately confirms it if AutoConfirm is true.
 func (uc *PurchaseUsecase) Create(ctx context.Context, userID string, input CreatePurchaseInput) (*PurchaseDetailView, error) {
-	if err := uc.validateSupplier(ctx, input.SupplierID); err != nil {
+	supplierID, supplierName, err := uc.resolveSupplier(ctx, input.SupplierID, input.SupplierName)
+	if err != nil {
 		return nil, err
 	}
 	if err := uc.validateItemsExist(ctx, input.Items); err != nil {
@@ -167,7 +154,7 @@ func (uc *PurchaseUsecase) Create(ctx context.Context, userID string, input Crea
 	}
 
 	var createdID string
-	err := uc.txManager.Execute(ctx, func(txCtx context.Context) error {
+	err = uc.txManager.Execute(ctx, func(txCtx context.Context) error {
 		now := time.Now().UTC()
 		var purchase *domain.Purchase
 		var builtItems []*domain.PurchaseItem
@@ -179,7 +166,7 @@ func (uc *PurchaseUsecase) Create(ctx context.Context, userID string, input Crea
 			}
 			number := fmt.Sprintf("PUR-%s-%04d", now.Format("200601"), count+1+int64(attempt))
 
-			p, items, err := buildPurchaseEntity(number, input.SupplierID, input.SupplierInvoiceNumber, input.PurchaseDate, input.DueDate, input.DiscountAmount, input.Notes, userID, input.Items)
+			p, items, err := buildPurchaseEntity(number, supplierID, supplierName, input.SupplierInvoiceNumber, input.PurchaseDate, input.DueDate, input.DiscountAmount, input.Notes, userID, input.Items)
 			if err != nil {
 				return err
 			}
@@ -215,14 +202,15 @@ func (uc *PurchaseUsecase) Create(ctx context.Context, userID string, input Crea
 
 // Update replaces header fields and batch items of a DRAFT purchase.
 func (uc *PurchaseUsecase) Update(ctx context.Context, id string, input UpdatePurchaseInput) (*PurchaseDetailView, error) {
-	if err := uc.validateSupplier(ctx, input.SupplierID); err != nil {
+	supplierID, supplierName, err := uc.resolveSupplier(ctx, input.SupplierID, input.SupplierName)
+	if err != nil {
 		return nil, err
 	}
 	if err := uc.validateItemsExist(ctx, input.Items); err != nil {
 		return nil, err
 	}
 
-	err := uc.txManager.Execute(ctx, func(txCtx context.Context) error {
+	err = uc.txManager.Execute(ctx, func(txCtx context.Context) error {
 		existing, err := uc.repo.GetByIDForUpdate(txCtx, id)
 		if err != nil {
 			return err
@@ -231,7 +219,7 @@ func (uc *PurchaseUsecase) Update(ctx context.Context, id string, input UpdatePu
 			return domain.ErrInvalidPurchaseState
 		}
 
-		rebuilt, items, err := buildPurchaseEntity(existing.PurchaseNumber, input.SupplierID, input.SupplierInvoiceNumber, input.PurchaseDate, input.DueDate, input.DiscountAmount, input.Notes, existing.CreatedBy, input.Items)
+		rebuilt, items, err := buildPurchaseEntity(existing.PurchaseNumber, supplierID, supplierName, input.SupplierInvoiceNumber, input.PurchaseDate, input.DueDate, input.DiscountAmount, input.Notes, existing.CreatedBy, input.Items)
 		if err != nil {
 			return err
 		}
@@ -399,7 +387,9 @@ func (uc *PurchaseUsecase) confirmPurchaseTx(ctx context.Context, purchase *doma
 }
 
 func buildPurchaseEntity(
-	number, supplierID string,
+	number string,
+	supplierID *string,
+	supplierName string,
 	supplierInvoiceNumber *string,
 	purchaseDate time.Time,
 	dueDate *time.Time,
@@ -448,6 +438,7 @@ func buildPurchaseEntity(
 	purchase := domain.NewPurchase(
 		number,
 		supplierID,
+		supplierName,
 		supplierInvoiceNumber,
 		purchaseDate,
 		dueDate,
@@ -463,18 +454,25 @@ func buildPurchaseEntity(
 	return purchase, items, nil
 }
 
-func (uc *PurchaseUsecase) validateSupplier(ctx context.Context, supplierID string) error {
-	sup, err := uc.supplierReader.GetSupplierByID(ctx, supplierID)
-	if err != nil {
-		return err
+func (uc *PurchaseUsecase) resolveSupplier(ctx context.Context, supplierID, supplierName *string) (*string, string, error) {
+	if supplierID != nil && strings.TrimSpace(*supplierID) != "" {
+		id := strings.TrimSpace(*supplierID)
+		sup, err := uc.supplierReader.GetSupplierByID(ctx, id)
+		if err != nil {
+			return nil, "", err
+		}
+		if sup == nil {
+			return nil, "", domain.ErrSupplierNotFound
+		}
+		if !sup.IsActive {
+			return nil, "", domain.ErrSupplierInactive
+		}
+		return &id, sup.Name, nil
 	}
-	if sup == nil {
-		return domain.ErrSupplierNotFound
+	if supplierName != nil && strings.TrimSpace(*supplierName) != "" {
+		return nil, strings.TrimSpace(*supplierName), nil
 	}
-	if !sup.IsActive {
-		return domain.ErrSupplierInactive
-	}
-	return nil
+	return nil, "", domain.ErrSupplierRequired
 }
 
 func (uc *PurchaseUsecase) validateItemsExist(ctx context.Context, items []PurchaseItemInput) error {
@@ -549,16 +547,12 @@ func (uc *PurchaseUsecase) fetchUoMMap(ctx context.Context, ids []string) (map[s
 	return res, nil
 }
 
-func toSummaryView(p *domain.Purchase, sup *domain.SupplierSummary) PurchaseSummaryView {
-	supName := ""
-	if sup != nil {
-		supName = sup.Name
-	}
+func toSummaryView(p *domain.Purchase) PurchaseSummaryView {
 	return PurchaseSummaryView{
 		ID:                    p.ID,
 		PurchaseNumber:        p.PurchaseNumber,
 		SupplierID:            p.SupplierID,
-		SupplierName:          supName,
+		SupplierName:          p.SupplierName,
 		SupplierInvoiceNumber: p.SupplierInvoiceNumber,
 		PurchaseDate:          p.PurchaseDate,
 		DueDate:               p.DueDate,

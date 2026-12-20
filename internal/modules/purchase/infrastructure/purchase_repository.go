@@ -57,7 +57,7 @@ func (r *purchaseRepository) List(ctx context.Context, filter domain.PurchaseFil
 
 	if filter.Search != "" {
 		like := "%" + filter.Search + "%"
-		query = query.Where("(purchase_number ILIKE ? OR supplier_invoice_number ILIKE ? OR notes ILIKE ?)", like, like, like)
+		query = query.Where("(purchase_number ILIKE ? OR supplier_name ILIKE ? OR supplier_invoice_number ILIKE ? OR notes ILIKE ?)", like, like, like, like)
 	}
 	if filter.SupplierID != nil {
 		query = query.Scopes(gormscope.FilterExact("supplier_id", filter.SupplierID))
@@ -115,6 +115,7 @@ func (r *purchaseRepository) UpdateWithItems(ctx context.Context, purchase *doma
 		Where("id = ?", purchase.ID).
 		Updates(map[string]any{
 			"supplier_id":             purchase.SupplierID,
+			"supplier_name":           purchase.SupplierName,
 			"supplier_invoice_number": purchase.SupplierInvoiceNumber,
 			"purchase_date":           purchase.PurchaseDate,
 			"due_date":                purchase.DueDate,

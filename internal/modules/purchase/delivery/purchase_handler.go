@@ -154,6 +154,7 @@ func (h *PurchaseHandler) Create(c fiber.Ctx) error {
 
 	res, err := h.uc.Create(c.Context(), userID, usecase.CreatePurchaseInput{
 		SupplierID:            req.SupplierID,
+		SupplierName:          req.SupplierName,
 		SupplierInvoiceNumber: req.SupplierInvoiceNumber,
 		PurchaseDate:          purchaseDate,
 		DueDate:               dueDate,
@@ -199,6 +200,7 @@ func (h *PurchaseHandler) Update(c fiber.Ctx) error {
 
 	res, err := h.uc.Update(c.Context(), id, usecase.UpdatePurchaseInput{
 		SupplierID:            req.SupplierID,
+		SupplierName:          req.SupplierName,
 		SupplierInvoiceNumber: req.SupplierInvoiceNumber,
 		PurchaseDate:          purchaseDate,
 		DueDate:               dueDate,
@@ -337,7 +339,8 @@ func mapPurchaseError(c fiber.Ctx, err error) error {
 		errors.Is(err, domain.ErrInsufficientStockVoid),
 		errors.Is(err, invdomain.ErrInsufficientStock):
 		return response.Fail(c, fiber.StatusConflict, "CONFLICT", err.Error())
-	case errors.Is(err, domain.ErrSupplierInactive),
+	case errors.Is(err, domain.ErrSupplierRequired),
+		errors.Is(err, domain.ErrSupplierInactive),
 		errors.Is(err, domain.ErrEmptyPurchaseItems),
 		errors.Is(err, domain.ErrInvalidQuantity),
 		errors.Is(err, domain.ErrInvalidAmount),

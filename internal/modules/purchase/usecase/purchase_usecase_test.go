@@ -167,9 +167,10 @@ func TestPurchaseUsecase_DraftConfirmDiscountAndPayments(t *testing.T) {
 		zap.NewNop(),
 	)
 
+	supID := "sup-1"
 	// 1. Create DRAFT: 2 DUS * 1.500.000 - 100.000 (item disc) = 2.900.000; global disc = 100.000 => total 2.800.000
 	created, err := uc.Create(ctx, "user-1", usecase.CreatePurchaseInput{
-		SupplierID:     "sup-1",
+		SupplierID:     &supID,
 		PurchaseDate:   time.Now(),
 		DiscountAmount: 100000,
 		Items: []usecase.PurchaseItemInput{
@@ -262,8 +263,9 @@ func TestPurchaseUsecase_AutoConfirmAndCancelVoid(t *testing.T) {
 		zap.NewNop(),
 	)
 
+	supName := "Toko Lakban Jaya"
 	res, err := uc.Create(ctx, "user-1", usecase.CreatePurchaseInput{
-		SupplierID:   "sup-1",
+		SupplierName: &supName,
 		PurchaseDate: time.Now(),
 		AutoConfirm:  true,
 		Items: []usecase.PurchaseItemInput{
@@ -271,7 +273,10 @@ func TestPurchaseUsecase_AutoConfirmAndCancelVoid(t *testing.T) {
 		},
 	})
 	if err != nil {
-		t.Fatalf("auto confirm create failed: %v", err)
+		t.Fatalf("auto confirm create with free-text supplier failed: %v", err)
+	}
+	if res.SupplierID != nil || res.SupplierName != supName {
+		t.Fatalf("expected nil supplier_id and free-text supplier_name %q, got %v / %q", supName, res.SupplierID, res.SupplierName)
 	}
 	if res.Status != domain.PurchaseStatusConfirmed || mutator.inCount != 1 {
 		t.Fatalf("expected CONFIRMED with 1 stock-in, got %s (%d)", res.Status, mutator.inCount)

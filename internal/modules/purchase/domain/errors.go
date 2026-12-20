@@ -4,6 +4,7 @@ import "errors"
 
 var (
 	ErrPurchaseNotFound       = errors.New("purchase not found")
+	ErrSupplierRequired       = errors.New("either supplier_id or supplier_name is required")
 	ErrSupplierNotFound       = errors.New("supplier not found")
 	ErrSupplierInactive       = errors.New("supplier is inactive")
 	ErrMaterialNotFound       = errors.New("material not found")

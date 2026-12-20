@@ -21,7 +21,8 @@ type PurchaseItemInput struct {
 
 // CreatePurchaseInput holds input data for creating a direct purchase.
 type CreatePurchaseInput struct {
-	SupplierID            string
+	SupplierID            *string
+	SupplierName          *string
 	SupplierInvoiceNumber *string
 	PurchaseDate          time.Time
 	DueDate               *time.Time
@@ -33,7 +34,8 @@ type CreatePurchaseInput struct {
 
 // UpdatePurchaseInput holds input data for updating a DRAFT purchase.
 type UpdatePurchaseInput struct {
-	SupplierID            string
+	SupplierID            *string
+	SupplierName          *string
 	SupplierInvoiceNumber *string
 	PurchaseDate          time.Time
 	DueDate               *time.Time
@@ -55,7 +57,7 @@ type RecordPurchasePaymentInput struct {
 type PurchaseSummaryView struct {
 	ID                    string
 	PurchaseNumber        string
-	SupplierID            string
+	SupplierID            *string
 	SupplierName          string
 	SupplierInvoiceNumber *string
 	PurchaseDate          time.Time
