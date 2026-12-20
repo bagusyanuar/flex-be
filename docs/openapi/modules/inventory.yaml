@@ -1,0 +1,619 @@
+openapi: 3.0.3
+info:
+  title: Flex Inventory API — Inventory Module
+  version: 1.0.0
+  description: Stock balance (on-hand), immutable stock ledger, stock adjustments, and stock opname management with multi-UoM support.
+
+servers:
+  - url: /api/v1
+
+tags:
+  - name: Stocks
+    description: Current on-hand stock balances & low-stock monitoring
+  - name: Stock Ledgers
+    description: Immutable append-only stock movement history (kartu stok)
+  - name: Stock Adjustments
+    description: Manual stock adjustment requests with approval workflow
+  - name: Stock Opnames
+    description: Periodic physical stock count sessions with approval workflow
+
+paths:
+  /inventory/stocks:
+    get:
+      tags: [Stocks]
+      summary: List stock balances (paginated)
+      description: "Permission: `inventory.view`. Returns stock balances in each material's base UoM with low-stock indicator."
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - $ref: '../common.yaml#/components/parameters/PageParam'
+        - $ref: '../common.yaml#/components/parameters/PerPageParam'
+        - $ref: '../common.yaml#/components/parameters/SearchParam'
+        - name: low_stock_only
+          in: query
+          schema: { type: boolean }
+          description: Filter materials where `qty_on_hand <= min_stock`
+        - name: category_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: brand_id
+          in: query
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Paginated stock balances
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/StockBalanceResponse' }
+                  meta: { $ref: '../common.yaml#/components/schemas/PaginationMeta' }
+        '401': { $ref: '../common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: '../common.yaml#/components/responses/Forbidden' }
+
+  /inventory/stocks/{material_id}:
+    get:
+      tags: [Stocks]
+      summary: Get stock balance detail by material ID
+      description: "Permission: `inventory.view`. Returns on-hand stock in base UoM along with material UoM conversions."
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: material_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Stock balance detail
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/StockBalanceDetailResponse' }
+        '401': { $ref: '../common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: '../common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '../common.yaml#/components/responses/NotFound' }
+
+  /inventory/ledgers:
+    get:
+      tags: [Stock Ledgers]
+      summary: List immutable stock ledger entries (paginated)
+      description: "Permission: `inventory.view`. Returns append-only stock movement history with original input UoM and normalized base UoM changes."
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - $ref: '../common.yaml#/components/parameters/PageParam'
+        - $ref: '../common.yaml#/components/parameters/PerPageParam'
+        - name: material_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: movement_type
+          in: query
+          schema:
+            type: string
+            enum: [PURCHASE_IN, PURCHASE_VOID, SALES_OUT, SALES_VOID, ADJUSTMENT_IN, ADJUSTMENT_OUT, OPNAME]
+        - name: reference_type
+          in: query
+          schema:
+            type: string
+            enum: [PURCHASE, SALES, ADJUSTMENT, OPNAME]
+        - name: date_from
+          in: query
+          schema: { type: string, format: date }
+        - name: date_to
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Paginated stock ledger entries
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/StockLedgerResponse' }
+                  meta: { $ref: '../common.yaml#/components/schemas/PaginationMeta' }
+        '401': { $ref: '../common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: '../common.yaml#/components/responses/Forbidden' }
+
+  /inventory/adjustments:
+    get:
+      tags: [Stock Adjustments]
+      summary: List stock adjustments (paginated)
+      description: "Permission: `inventory.view`"
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - $ref: '../common.yaml#/components/parameters/PageParam'
+        - $ref: '../common.yaml#/components/parameters/PerPageParam'
+        - $ref: '../common.yaml#/components/parameters/SearchParam'
+        - name: material_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: status
+          in: query
+          schema: { type: string, enum: [DRAFT, APPROVED, REJECTED] }
+        - name: direction
+          in: query
+          schema: { type: string, enum: [IN, OUT] }
+      responses:
+        '200':
+          description: Paginated stock adjustments
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/StockAdjustmentResponse' }
+                  meta: { $ref: '../common.yaml#/components/schemas/PaginationMeta' }
+        '401': { $ref: '../common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: '../common.yaml#/components/responses/Forbidden' }
+
+    post:
+      tags: [Stock Adjustments]
+      summary: Create a draft stock adjustment
+      description: "Permission: `inventory.adjust`. Creates a `DRAFT` stock adjustment request. Stock is not mutated until approved."
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateStockAdjustmentRequest' }
+      responses:
+        '201':
+          description: Draft stock adjustment created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/StockAdjustmentResponse' }
+        '401': { $ref: '../common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: '../common.yaml#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /inventory/adjustments/{id}:
+    get:
+      tags: [Stock Adjustments]
+      summary: Get stock adjustment by ID
+      description: "Permission: `inventory.view`"
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Stock adjustment detail
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/StockAdjustmentResponse' }
+        '401': { $ref: '../common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: '../common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '../common.yaml#/components/responses/NotFound' }
+
+  /inventory/adjustments/{id}/approve:
+    post:
+      tags: [Stock Adjustments]
+      summary: Approve stock adjustment and post stock mutation
+      description: "Permission: `inventory.approve`. Approves a `DRAFT` adjustment, converts `qty_input` to base UoM, validates non-negative stock for `OUT`, updates `stocks`, and appends to `stock_ledgers`."
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Stock adjustment approved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/StockAdjustmentResponse' }
+        '401': { $ref: '../common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: '../common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '../common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '../common.yaml#/components/responses/Conflict' }
+
+  /inventory/adjustments/{id}/reject:
+    post:
+      tags: [Stock Adjustments]
+      summary: Reject a draft stock adjustment
+      description: "Permission: `inventory.approve`"
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RejectRequest' }
+      responses:
+        '200':
+          description: Stock adjustment rejected
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/StockAdjustmentResponse' }
+        '401': { $ref: '../common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: '../common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '../common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '../common.yaml#/components/responses/Conflict' }
+
+  /inventory/opnames:
+    get:
+      tags: [Stock Opnames]
+      summary: List stock opname sessions (paginated)
+      description: "Permission: `inventory.view`"
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - $ref: '../common.yaml#/components/parameters/PageParam'
+        - $ref: '../common.yaml#/components/parameters/PerPageParam'
+        - $ref: '../common.yaml#/components/parameters/SearchParam'
+        - name: status
+          in: query
+          schema: { type: string, enum: [DRAFT, SUBMITTED, APPROVED, REJECTED] }
+        - name: date_from
+          in: query
+          schema: { type: string, format: date }
+        - name: date_to
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Paginated stock opname sessions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/StockOpnameSummaryResponse' }
+                  meta: { $ref: '../common.yaml#/components/schemas/PaginationMeta' }
+        '401': { $ref: '../common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: '../common.yaml#/components/responses/Forbidden' }
+
+    post:
+      tags: [Stock Opnames]
+      summary: Create a draft stock opname session
+      description: "Permission: `inventory.opname`. Creates a `DRAFT` opname session and snapshots current `system_qty` (in base UoM) for the selected materials."
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateStockOpnameRequest' }
+      responses:
+        '201':
+          description: Draft stock opname created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/StockOpnameDetailResponse' }
+        '401': { $ref: '../common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: '../common.yaml#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /inventory/opnames/{id}:
+    get:
+      tags: [Stock Opnames]
+      summary: Get stock opname session detail
+      description: "Permission: `inventory.view`"
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Stock opname detail with items
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/StockOpnameDetailResponse' }
+        '401': { $ref: '../common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: '../common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '../common.yaml#/components/responses/NotFound' }
+
+    put:
+      tags: [Stock Opnames]
+      summary: Update physical counts on a draft stock opname
+      description: "Permission: `inventory.opname`. Only allowed when opname status is `DRAFT`."
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateStockOpnameRequest' }
+      responses:
+        '200':
+          description: Draft stock opname updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/StockOpnameDetailResponse' }
+        '401': { $ref: '../common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: '../common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '../common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '../common.yaml#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /inventory/opnames/{id}/submit:
+    post:
+      tags: [Stock Opnames]
+      summary: Submit stock opname for approval
+      description: "Permission: `inventory.opname`. Transitions `DRAFT` -> `SUBMITTED`."
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Stock opname submitted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/StockOpnameDetailResponse' }
+        '401': { $ref: '../common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: '../common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '../common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '../common.yaml#/components/responses/Conflict' }
+
+  /inventory/opnames/{id}/approve:
+    post:
+      tags: [Stock Opnames]
+      summary: Approve stock opname and post variances to stock ledger
+      description: "Permission: `inventory.approve`. Transitions `SUBMITTED` -> `APPROVED`, updates `stocks`, and appends variance entries (`diff_qty != 0`) to `stock_ledgers`."
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Stock opname approved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/StockOpnameDetailResponse' }
+        '401': { $ref: '../common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: '../common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '../common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '../common.yaml#/components/responses/Conflict' }
+
+  /inventory/opnames/{id}/reject:
+    post:
+      tags: [Stock Opnames]
+      summary: Reject a submitted stock opname
+      description: "Permission: `inventory.approve`. Transitions `SUBMITTED` -> `REJECTED`."
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RejectRequest' }
+      responses:
+        '200':
+          description: Stock opname rejected
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/StockOpnameDetailResponse' }
+        '401': { $ref: '../common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: '../common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '../common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '../common.yaml#/components/responses/Conflict' }
+
+components:
+  securitySchemes:
+    BearerAuth:
+      $ref: '../common.yaml#/components/securitySchemes/BearerAuth'
+
+  responses:
+    ValidationError:
+      description: Field validation error
+      content:
+        application/json:
+          schema:
+            $ref: '../common.yaml#/components/schemas/ValidationErrorResponse'
+          example:
+            success: false
+            error:
+              code: VALIDATION_ERROR
+              message: validation failed
+              details:
+                qty_input:
+                  - qty_input must be greater than 0
+
+  schemas:
+    StockBalanceResponse:
+      type: object
+      properties:
+        material_id: { type: string, format: uuid }
+        sku: { type: string, example: FLX-FRT-127X50 }
+        product_name: { type: string, example: Flexi Frontlit China 280gsm }
+        variant_name: { type: string, example: 127cm x 50m Glossy }
+        base_uom_id: { type: string, format: uuid }
+        base_uom_code: { type: string, example: ROLL }
+        qty_on_hand: { type: string, example: '24.0000' }
+        min_stock: { type: string, example: '5.0000' }
+        is_low_stock: { type: boolean, example: false }
+        updated_at: { type: string, format: date-time }
+
+    StockBalanceDetailResponse:
+      allOf:
+        - $ref: '#/components/schemas/StockBalanceResponse'
+        - type: object
+          properties:
+            uom_conversions:
+              type: array
+              items:
+                type: object
+                properties:
+                  uom_id: { type: string, format: uuid }
+                  uom_code: { type: string, example: DUS }
+                  conversion_factor: { type: string, example: '10.0000' }
+
+    StockLedgerResponse:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        material_id: { type: string, format: uuid }
+        sku: { type: string, example: FLX-FRT-127X50 }
+        variant_name: { type: string }
+        movement_type:
+          type: string
+          enum: [PURCHASE_IN, PURCHASE_VOID, SALES_OUT, SALES_VOID, ADJUSTMENT_IN, ADJUSTMENT_OUT, OPNAME]
+        reference_type:
+          type: string
+          enum: [PURCHASE, SALES, ADJUSTMENT, OPNAME]
+        reference_id: { type: string, format: uuid }
+        reference_number: { type: string, example: ADJ-202612-0001 }
+        uom_id: { type: string, format: uuid }
+        uom_code: { type: string, example: DUS }
+        qty_input: { type: string, example: '2.0000' }
+        conversion_factor: { type: string, example: '10.0000' }
+        base_uom_id: { type: string, format: uuid }
+        base_uom_code: { type: string, example: ROLL }
+        qty_change: { type: string, example: '20.0000' }
+        balance_before: { type: string, example: '4.0000' }
+        balance_after: { type: string, example: '24.0000' }
+        notes: { type: string, nullable: true }
+        created_by: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+
+    CreateStockAdjustmentRequest:
+      type: object
+      required: [material_id, direction, uom_id, qty_input, reason]
+      properties:
+        material_id: { type: string, format: uuid }
+        direction: { type: string, enum: [IN, OUT] }
+        uom_id: { type: string, format: uuid }
+        qty_input: { type: string, example: '1.0000' }
+        reason: { type: string, enum: [DAMAGED, EXPIRED, LOST, FOUND, OTHER] }
+        notes: { type: string, nullable: true }
+
+    StockAdjustmentResponse:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        adjustment_number: { type: string, example: ADJ-202612-0001 }
+        material_id: { type: string, format: uuid }
+        sku: { type: string }
+        variant_name: { type: string }
+        direction: { type: string, enum: [IN, OUT] }
+        uom_id: { type: string, format: uuid }
+        uom_code: { type: string }
+        qty_input: { type: string }
+        reason: { type: string, enum: [DAMAGED, EXPIRED, LOST, FOUND, OTHER] }
+        notes: { type: string, nullable: true }
+        status: { type: string, enum: [DRAFT, APPROVED, REJECTED] }
+        created_by: { type: string, format: uuid }
+        approved_by: { type: string, format: uuid, nullable: true }
+        approved_at: { type: string, format: date-time, nullable: true }
+        rejection_reason: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    CreateStockOpnameRequest:
+      type: object
+      required: [opname_date, material_ids]
+      properties:
+        opname_date: { type: string, format: date, example: '2026-12-20' }
+        notes: { type: string, nullable: true }
+        material_ids:
+          type: array
+          minItems: 1
+          items: { type: string, format: uuid }
+
+    UpdateStockOpnameRequest:
+      type: object
+      required: [items]
+      properties:
+        notes: { type: string, nullable: true }
+        items:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [material_id, physical_qty]
+            properties:
+              material_id: { type: string, format: uuid }
+              physical_qty: { type: string, example: '19.0000' }
+              notes: { type: string, nullable: true }
+
+    StockOpnameSummaryResponse:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        opname_number: { type: string, example: OPN-202612-0001 }
+        opname_date: { type: string, format: date }
+        notes: { type: string, nullable: true }
+        status: { type: string, enum: [DRAFT, SUBMITTED, APPROVED, REJECTED] }
+        item_count: { type: integer }
+        created_by: { type: string, format: uuid }
+        submitted_by: { type: string, format: uuid, nullable: true }
+        submitted_at: { type: string, format: date-time, nullable: true }
+        approved_by: { type: string, format: uuid, nullable: true }
+        approved_at: { type: string, format: date-time, nullable: true }
+        rejection_reason: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    StockOpnameItemResponse:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        material_id: { type: string, format: uuid }
+        sku: { type: string }
+        variant_name: { type: string }
+        base_uom_code: { type: string }
+        system_qty: { type: string }
+        physical_qty: { type: string }
+        diff_qty: { type: string }
+        notes: { type: string, nullable: true }
+
+    StockOpnameDetailResponse:
+      allOf:
+        - $ref: '#/components/schemas/StockOpnameSummaryResponse'
+        - type: object
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/StockOpnameItemResponse' }
+
+    RejectRequest:
+      type: object
+      properties:
+        rejection_reason: { type: string, nullable: true }

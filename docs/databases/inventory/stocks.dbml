@@ -1,0 +1,16 @@
+// Table: stocks (Module: inventory)
+
+Table stocks {
+  id uuid [pk, default: `gen_random_uuid()`, note: 'UUID v4 primary key']
+  material_id uuid [not null, unique, ref: > materials.id, note: 'One stock balance row per material SKU']
+  qty_on_hand numeric(14,4) [not null, default: 0, note: 'Current physical stock in material.base_uom_id (must be >= 0)']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    material_id [unique, name: 'uq_stocks_material_id']
+    qty_on_hand [name: 'idx_stocks_qty_on_hand']
+  }
+
+  Note: 'Current physical stock balance per material SKU normalized to base_uom. Locked via SELECT ... FOR UPDATE during mutations.'
+}

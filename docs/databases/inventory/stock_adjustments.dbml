@@ -1,0 +1,28 @@
+// Table: stock_adjustments (Module: inventory)
+
+Table stock_adjustments {
+  id uuid [pk, default: `gen_random_uuid()`, note: 'UUID v4 primary key']
+  adjustment_number varchar(60) [not null, unique, note: 'Unique document number (e.g., ADJ-202612-0001)']
+  material_id uuid [not null, ref: > materials.id, note: 'Target material SKU']
+  direction varchar(10) [not null, note: 'IN | OUT']
+  uom_id uuid [not null, ref: > uoms.id, note: 'Input UoM for adjustment quantity']
+  qty_input numeric(14,4) [not null, note: 'Positive quantity in uom_id (must be > 0)']
+  reason varchar(30) [not null, note: 'DAMAGED | EXPIRED | LOST | FOUND | OTHER']
+  notes text [note: 'Optional explanation or evidence notes']
+  status varchar(20) [not null, default: 'DRAFT', note: 'DRAFT | APPROVED | REJECTED']
+  created_by uuid [not null, ref: > users.id, note: 'User who created the adjustment draft']
+  approved_by uuid [ref: > users.id, note: 'Manager/Admin who approved or rejected']
+  approved_at timestamptz [note: 'Timestamp of approval or rejection']
+  rejection_reason text [note: 'Optional reason when status = REJECTED']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    adjustment_number [unique, name: 'uq_stock_adjustments_number']
+    material_id [name: 'idx_stock_adjustments_material_id']
+    status [name: 'idx_stock_adjustments_status']
+    created_at [name: 'idx_stock_adjustments_created_at']
+  }
+
+  Note: 'Manual stock adjustment requests. Mutates stocks & stock_ledgers only when approved.'
+}

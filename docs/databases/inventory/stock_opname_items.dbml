@@ -1,0 +1,21 @@
+// Table: stock_opname_items (Module: inventory)
+
+Table stock_opname_items {
+  id uuid [pk, default: `gen_random_uuid()`, note: 'UUID v4 primary key']
+  opname_id uuid [not null, ref: > stock_opnames.id, note: 'Parent stock opname session']
+  material_id uuid [not null, ref: > materials.id, note: 'Counted material SKU']
+  system_qty numeric(14,4) [not null, default: 0, note: 'Snapshot of stocks.qty_on_hand in base_uom']
+  physical_qty numeric(14,4) [not null, default: 0, note: 'Actual counted quantity in base_uom (must be >= 0)']
+  diff_qty numeric(14,4) [not null, default: 0, note: 'Computed variance: physical_qty - system_qty']
+  notes text [note: 'Optional item-level variance notes']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (opname_id, material_id) [unique, name: 'uq_stock_opname_items_opname_material']
+    opname_id [name: 'idx_stock_opname_items_opname_id']
+    material_id [name: 'idx_stock_opname_items_material_id']
+  }
+
+  Note: 'Line items per stock opname session, always measured in material.base_uom_id.'
+}

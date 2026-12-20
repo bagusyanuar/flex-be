@@ -1,0 +1,26 @@
+// Table: stock_opnames (Module: inventory)
+
+Table stock_opnames {
+  id uuid [pk, default: `gen_random_uuid()`, note: 'UUID v4 primary key']
+  opname_number varchar(60) [not null, unique, note: 'Unique document number (e.g., OPN-202612-0001)']
+  opname_date date [not null, note: 'Physical count date']
+  notes text [note: 'Optional opname session notes']
+  status varchar(20) [not null, default: 'DRAFT', note: 'DRAFT | SUBMITTED | APPROVED | REJECTED']
+  created_by uuid [not null, ref: > users.id, note: 'User who initiated the opname session']
+  submitted_by uuid [ref: > users.id, note: 'Warehouse staff who submitted physical counts']
+  submitted_at timestamptz [note: 'Submission timestamp']
+  approved_by uuid [ref: > users.id, note: 'Manager/Admin who approved or rejected']
+  approved_at timestamptz [note: 'Approval/rejection timestamp']
+  rejection_reason text [note: 'Optional reason when status = REJECTED']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    opname_number [unique, name: 'uq_stock_opnames_number']
+    opname_date [name: 'idx_stock_opnames_date']
+    status [name: 'idx_stock_opnames_status']
+    created_at [name: 'idx_stock_opnames_created_at']
+  }
+
+  Note: 'Periodic physical stock count sessions. Mutates stocks & stock_ledgers only when approved.'
+}

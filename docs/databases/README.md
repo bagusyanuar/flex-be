@@ -31,6 +31,12 @@ docs/databases/
     └── suppliers.dbml                   # Data master supplier (minimalis Fase 1)
 └── customer/
     └── customers.dbml                   # Data master customer B2B (minimalis Fase 1)
+└── inventory/
+    ├── stocks.dbml                      # Saldo stok fisik (qty_on_hand) per material dalam base_uom
+    ├── stock_ledgers.dbml               # Kartu stok append-only (immutable) + snapshot konversi UoM
+    ├── stock_adjustments.dbml           # Penyesuaian stok manual (DRAFT -> APPROVED / REJECTED)
+    ├── stock_opnames.dbml               # Sesi hitung fisik stok opname
+    └── stock_opname_items.dbml          # Detail item per sesi opname (system_qty vs physical_qty)
 ```
 
 ---

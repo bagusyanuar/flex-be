@@ -35,6 +35,11 @@
       "label": "07 - Customer",
       "version": "1.0.0",
       "spec": "/docs/modules/customer.yaml"
+    },
+    "inventory": {
+      "label": "08 - Inventory (Stocks, Ledgers, Adjustments, Opnames)",
+      "version": "1.0.0",
+      "spec": "/docs/modules/inventory.yaml"
     }
   }
 }

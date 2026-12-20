@@ -1,0 +1,30 @@
+// Table: stock_ledgers (Module: inventory)
+
+Table stock_ledgers {
+  id uuid [pk, default: `gen_random_uuid()`, note: 'UUID v4 primary key']
+  material_id uuid [not null, ref: > materials.id, note: 'Target material SKU']
+  movement_type varchar(30) [not null, note: 'PURCHASE_IN | PURCHASE_VOID | SALES_OUT | SALES_VOID | ADJUSTMENT_IN | ADJUSTMENT_OUT | OPNAME']
+  reference_type varchar(30) [not null, note: 'PURCHASE | SALES | ADJUSTMENT | OPNAME']
+  reference_id uuid [not null, note: 'Source document UUID']
+  reference_number varchar(60) [not null, note: 'Human-readable source document number (e.g., PUR-202612-0001)']
+  uom_id uuid [not null, ref: > uoms.id, note: 'Transaction input UoM']
+  qty_input numeric(14,4) [not null, note: 'Original positive quantity in transaction UoM']
+  conversion_factor numeric(14,4) [not null, note: 'Snapshot of conversion factor to base_uom at execution time']
+  base_uom_id uuid [not null, ref: > uoms.id, note: 'Material base UoM at execution time']
+  qty_change numeric(14,4) [not null, note: 'Signed change in base_uom (+ for in, - for out)']
+  balance_before numeric(14,4) [not null, note: 'qty_on_hand in base_uom before this mutation']
+  balance_after numeric(14,4) [not null, note: 'qty_on_hand in base_uom after this mutation']
+  notes text [note: 'Optional movement remarks']
+  created_by uuid [not null, ref: > users.id, note: 'User who triggered the stock mutation']
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    material_id [name: 'idx_stock_ledgers_material_id']
+    movement_type [name: 'idx_stock_ledgers_movement_type']
+    (reference_type, reference_id) [name: 'idx_stock_ledgers_reference']
+    created_at [name: 'idx_stock_ledgers_created_at']
+    (material_id, created_at) [name: 'idx_stock_ledgers_material_created_at']
+  }
+
+  Note: 'Immutable append-only stock movement ledger (kartu stok). Rows must never be updated or deleted.'
+}
