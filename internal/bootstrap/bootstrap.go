@@ -21,6 +21,9 @@ import (
 	customerdelivery "github.com/bagusyanuar/flex-be/internal/modules/customer/delivery"
 	customerinfra "github.com/bagusyanuar/flex-be/internal/modules/customer/infrastructure"
 	customerusecase "github.com/bagusyanuar/flex-be/internal/modules/customer/usecase"
+	inventorydelivery "github.com/bagusyanuar/flex-be/internal/modules/inventory/delivery"
+	inventoryinfra "github.com/bagusyanuar/flex-be/internal/modules/inventory/infrastructure"
+	inventoryusecase "github.com/bagusyanuar/flex-be/internal/modules/inventory/usecase"
 	materialdelivery "github.com/bagusyanuar/flex-be/internal/modules/material/delivery"
 	materialinfra "github.com/bagusyanuar/flex-be/internal/modules/material/infrastructure"
 	materialusecase "github.com/bagusyanuar/flex-be/internal/modules/material/usecase"
@@ -173,6 +176,10 @@ func SetupApp(cfg *config.Config, db *gorm.DB, log *zap.Logger) *fiber.App {
 	materialUsageAdapter := materialinfra.NewUsageCheckerAdapter(db)
 	supplierRepo := supplierinfra.NewSupplierRepository(db)
 	customerRepo := customerinfra.NewCustomerRepository(db)
+	stockRepo := inventoryinfra.NewStockRepository(db)
+	stockLedgerRepo := inventoryinfra.NewStockLedgerRepository(db)
+	stockAdjRepo := inventoryinfra.NewStockAdjustmentRepository(db)
+	stockOpnameRepo := inventoryinfra.NewStockOpnameRepository(db)
 
 	// Shared services
 	rateLimiter := limiter.NewMemoryRateLimiter()
@@ -194,6 +201,11 @@ func SetupApp(cfg *config.Config, db *gorm.DB, log *zap.Logger) *fiber.App {
 	productUC := materialusecase.NewProductUsecase(productRepo, categoryRepo, brandRepo, materialRepo, materialUC, txManager, log)
 	supplierUC := supplierusecase.NewSupplierUsecase(supplierRepo, log)
 	customerUC := customerusecase.NewCustomerUsecase(customerRepo, log)
+	invMatAdapter := &inventoryMaterialAdapter{matRepo: materialRepo, prodRepo: productRepo, convRepo: conversionRepo}
+	invUoMAdapter := &inventoryUoMAdapter{uomRepo: uomRepo}
+	stockUC := inventoryusecase.NewStockUsecase(stockRepo, stockLedgerRepo, invMatAdapter, invUoMAdapter, txManager, log)
+	stockAdjUC := inventoryusecase.NewStockAdjustmentUsecase(stockAdjRepo, stockUC, invMatAdapter, invUoMAdapter, txManager, log)
+	stockOpnameUC := inventoryusecase.NewStockOpnameUsecase(stockOpnameRepo, stockRepo, stockLedgerRepo, stockUC, invMatAdapter, invUoMAdapter, txManager, log)
 	authUC := authusecase.NewAuthUsecase(userRepo, refreshRepo, jwtManager, rateLimiter, authusecase.AuthConfig{
 		AccessExpiration:  cfg.JWTExpiration,
 		RefreshExpiration: cfg.JWTRefreshExpiration,
@@ -214,6 +226,7 @@ func SetupApp(cfg *config.Config, db *gorm.DB, log *zap.Logger) *fiber.App {
 	materialdelivery.NewMaterialHandler(api, materialUC, jwtManager, rbacUC)
 	supplierdelivery.NewSupplierHandler(api, supplierUC, jwtManager, rbacUC)
 	customerdelivery.NewCustomerHandler(api, customerUC, jwtManager, rbacUC)
+	inventorydelivery.NewInventoryHandler(api, stockUC, stockAdjUC, stockOpnameUC, jwtManager, rbacUC)
 
 	return app
 }
