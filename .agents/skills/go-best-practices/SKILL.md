@@ -94,6 +94,28 @@ err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 result := r.db.WithContext(ctx).Where("id = ?", id).First(&entity)
 ```
 
+### 1.7 Batch Upsert (`clause.OnConflict`) Instead of Loop `UPDATE`s
+* Never execute `db.Model(...).Updates(...)` inside a `for` loop for multiple records (e.g., opname line items or order items).
+* Use `clause.OnConflict` to update all rows in **one** SQL round-trip:
+```go
+if err := r.getDB(ctx).Clauses(clause.OnConflict{
+    Columns:   []clause.Column{{Name: "id"}},
+    DoUpdates: clause.AssignmentColumns([]string{"physical_qty", "diff_qty", "notes", "updated_at"}),
+}).Create(&models).Error; err != nil {
+    return err
+}
+```
+
+### 1.8 Row-Level Locking, Deadlock Prevention & Prefetch Before Lock
+* For concurrent balance mutations (stock, wallet, credit) and state transitions (`Approve`, `Reject`, `Submit`):
+  1. **Batch-prefetch read-only metadata** (materials, UoMs, conversions) **before** entering the write lock so `FOR UPDATE` locks are held for the shortest possible duration.
+  2. **Sort target IDs deterministically** (e.g., `sort.Slice` by `MaterialID`) before acquiring `SELECT ... FOR UPDATE` on multiple rows to prevent PostgreSQL deadlocks.
+  3. **Upsert-then-lock for lazy rows**: When a balance row may not exist yet, execute `INSERT ... ON CONFLICT DO NOTHING` followed by `clause.Locking{Strength: "UPDATE"}` inside `trx.Manager`.
+
+### 1.9 Race-Safe Document Numbering
+* Generating sequential human-readable numbers (e.g., `ADJ-202612-0001`, `PUR-202612-0001`) via `CountByMonth + 1` can collide under concurrent requests.
+* Always wrap `Create` in a bounded retry loop that catches unique-constraint errors (`duplicate key` / constraint name) and increments the sequence offset.
+
 ---
 
 ## 2. Go Memory & CPU Optimization
@@ -229,3 +251,6 @@ Before finishing code or submitting a PR, verify:
 - [ ] Are database errors correctly mapped to domain sentinel errors?
 - [ ] Is input validation handled defensively at the delivery DTO layer before usecase execution?
 - [ ] Are all monetary calculations using `money.Money` rather than float?
+- [ ] Are multi-row updates batched via `clause.OnConflict` instead of looping `Updates`?
+- [ ] Are read-only metadata prefetched before acquiring `SELECT ... FOR UPDATE` locks, and are multi-item locks sorted deterministically by ID?
+- [ ] Are sequential document numbers protected against concurrent duplicate-key collisions?
